@@ -1,0 +1,208 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Genre;
+use App\Models\Movie;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class StoreTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_storefront_pages_render(): void
+    {
+        $movie = Movie::factory()->create(['is_featured' => true]);
+        $movie->genres()->attach(Genre::factory()->create());
+
+        $this->get('/')->assertOk()->assertSee($movie->title);
+        $this->get('/movies')->assertOk()->assertSee($movie->title);
+        $this->get(route('movies.show', $movie))->assertOk()->assertSee($movie->price);
+    }
+
+    public function test_search_and_genre_filter(): void
+    {
+        $scifi = Genre::factory()->create(['name' => 'Sci-Fi']);
+        $a = Movie::factory()->create(['title' => 'Deep Signal']);
+        $a->genres()->attach($scifi);
+        Movie::factory()->create(['title' => 'Salt And Saffron']);
+
+        $this->get('/movies?q=signal')->assertSee('Deep Signal')->assertDontSee('Salt And Saffron');
+        $this->get('/movies?genre=sci-fi')->assertSee('Deep Signal')->assertDontSee('Salt And Saffron');
+    }
+
+    public function test_unpublished_movies_are_hidden(): void
+    {
+        $movie = Movie::factory()->unpublished()->create();
+
+        $this->get('/movies')->assertDontSee($movie->title);
+        $this->get(route('movies.show', $movie))->assertNotFound();
+        $this->post(route('cart.store', $movie))->assertNotFound();
+    }
+
+    public function test_checkout_requires_login(): void
+    {
+        $this->get(route('checkout.create'))->assertRedirect(route('login'));
+    }
+
+    public function test_full_purchase_flow_adds_movie_to_library(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create(['price_cents' => 1299]);
+
+        $this->actingAs($user)->post(route('cart.store', $movie));
+        $this->get(route('cart.index'))->assertSee($movie->title);
+
+        $response = $this->post(route('checkout.store'), [
+            'card_name' => 'Test User',
+            'card_number' => '4242 4242 4242 4242',
+        ]);
+
+        $order = Order::firstOrFail();
+        $response->assertRedirect(route('orders.show', $order));
+        $this->assertSame(Order::PAID, $order->status);
+        $this->assertSame(1299, $order->total_cents);
+        $this->assertTrue($user->owns($movie));
+        $this->get(route('library.index'))->assertSee($movie->title);
+        $this->get(route('cart.index'))->assertSee('Your cart is empty');
+    }
+
+    public function test_declined_payment_does_not_grant_access(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create();
+
+        $this->actingAs($user)->post(route('cart.store', $movie));
+        $this->from(route('checkout.create'))->post(route('checkout.store'), [
+            'card_name' => 'Test User',
+            'card_number' => '4000 0000 0000 0002',
+        ])->assertSessionHasErrors('payment');
+
+        $this->assertSame(Order::FAILED, Order::first()->status);
+        $this->assertFalse($user->owns($movie));
+    }
+
+    public function test_price_comes_from_database_not_request(): void
+    {
+        $user = User::factory()->create();
+        $movie = Movie::factory()->create(['price_cents' => 1499]);
+
+        $this->actingAs($user)->post(route('cart.store', $movie));
+        $this->post(route('checkout.store'), [
+            'card_name' => 'X', 'card_number' => '4242424242424242', 'total_cents' => 1,
+        ]);
+
+        $this->assertSame(1499, Order::first()->total_cents);
+    }
+
+    public function test_already_owned_movies_are_not_charged_again(): void
+    {
+        $user = User::factory()->create();
+        [$owned, $new] = Movie::factory()->count(2)->create(['price_cents' => 1000]);
+        $user->library()->attach($owned);
+
+        $this->actingAs($user)->post(route('cart.store', $new));
+        $this->withSession(['cart.movie_ids' => [$owned->id, $new->id]])
+            ->post(route('checkout.store'), ['card_name' => 'X', 'card_number' => '4242424242424242']);
+
+        $this->assertSame(1000, Order::first()->total_cents);
+    }
+
+    public function test_only_owners_can_stream_or_download(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('videos/film.mp4', 'fake-video-bytes');
+        $movie = Movie::factory()->create(['video_path' => 'videos/film.mp4']);
+        $owner = User::factory()->create();
+        $owner->library()->attach($movie);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('library.stream', $movie))->assertForbidden();
+        $this->get(route('library.download', $movie))->assertForbidden();
+
+        $this->actingAs($owner)->get(route('library.stream', $movie))->assertOk();
+        $this->get(route('library.download', $movie))->assertOk()->assertDownload();
+    }
+
+    public function test_customers_cannot_see_other_customers_orders(): void
+    {
+        $order = Order::create(['user_id' => User::factory()->create()->id, 'total_cents' => 100, 'currency' => 'USD']);
+
+        $this->actingAs(User::factory()->create())->get(route('orders.show', $order))->assertNotFound();
+    }
+
+    public function test_admin_area_is_restricted(): void
+    {
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
+        $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertOk();
+    }
+
+    public function test_admin_can_create_movie_with_uploads(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        $genre = Genre::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())->post(route('admin.movies.store'), [
+            'title' => 'Brand New Film',
+            'synopsis' => 'A story.',
+            'release_year' => 2026,
+            'duration_minutes' => 100,
+            'age_rating' => 'PG',
+            'price' => '9.99',
+            'genres' => [$genre->id],
+            'is_published' => '1',
+            'poster' => UploadedFile::fake()->create('poster.jpg', 50, 'image/jpeg'),
+            'video' => UploadedFile::fake()->create('film.mp4', 100, 'video/mp4'),
+        ])->assertRedirect(route('admin.movies.index'));
+
+        $movie = Movie::where('title', 'Brand New Film')->firstOrFail();
+        $this->assertSame(999, $movie->price_cents);
+        $this->assertSame('brand-new-film-2026', $movie->slug);
+        $this->assertTrue($movie->genres->contains($genre));
+        Storage::disk('public')->assertExists($movie->poster_path);
+        Storage::disk('local')->assertExists($movie->video_path);
+    }
+
+    public function test_deleting_a_purchased_movie_unpublishes_instead(): void
+    {
+        $movie = Movie::factory()->create();
+        User::factory()->create()->library()->attach($movie);
+
+        $this->actingAs(User::factory()->admin()->create())->delete(route('admin.movies.destroy', $movie));
+
+        $this->assertFalse($movie->fresh()->is_published);
+    }
+
+    public function test_register_and_login(): void
+    {
+        $this->post('/register', [
+            'name' => 'Jane', 'email' => 'jane@example.com',
+            'password' => 'secret-pass-123', 'password_confirmation' => 'secret-pass-123',
+        ])->assertRedirect('/');
+        $this->assertAuthenticated();
+
+        $this->post('/logout');
+        $this->assertGuest();
+
+        $this->post('/login', ['email' => 'jane@example.com', 'password' => 'secret-pass-123'])->assertRedirect('/');
+        $this->assertAuthenticated();
+    }
+
+    public function test_ranking_orders_by_rating_and_sales(): void
+    {
+        $low = Movie::factory()->create(['title' => 'Low Rated', 'rating' => 5.1]);
+        $high = Movie::factory()->create(['title' => 'High Rated', 'rating' => 9.4]);
+        User::factory()->create()->library()->attach($low);
+
+        $this->get('/ranking')->assertOk()->assertSeeInOrder(['High Rated', 'Low Rated']);
+        $this->get('/ranking?tab=bestsellers')->assertOk()->assertSeeInOrder(['Low Rated', 'High Rated']);
+        $this->get('/movies?sort=rating')->assertOk()->assertSeeInOrder(['High Rated', 'Low Rated']);
+    }
+}
