@@ -1,0 +1,53 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\MovieController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\RankingController;
+use Illuminate\Support\Facades\Route;
+
+// Storefront
+Route::get('/', HomeController::class)->name('home');
+Route::get('/movies', [MovieController::class, 'index'])->name('movies.index');
+Route::get('/ranking', RankingController::class)->name('ranking');
+Route::get('/movies/{movie}', [MovieController::class, 'show'])->name('movies.show');
+
+Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::post('/cart/{movie}', [CartController::class, 'store'])->name('cart.store');
+Route::delete('/cart/{movie}', [CartController::class, 'destroy'])->name('cart.destroy');
+
+// Auth
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+
+// Customer area
+Route::middleware('auth')->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+
+    Route::get('/library', [LibraryController::class, 'index'])->name('library.index');
+    Route::get('/library/{movie}/watch', [LibraryController::class, 'watch'])->name('library.watch');
+    Route::get('/library/{movie}/stream', [LibraryController::class, 'stream'])->name('library.stream');
+    Route::get('/library/{movie}/download', [LibraryController::class, 'download'])->name('library.download');
+});
+
+// Admin
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', Admin\DashboardController::class)->name('dashboard');
+    Route::resource('movies', Admin\MovieController::class)->except('show');
+    Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
+});
