@@ -4,6 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@hasSection('title')@yield('title') · @endif{{ config('shop.name') }}</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ asset('images/icon-512.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <meta name="theme-color" content="#8f001a">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="flex min-h-full flex-col bg-ink-950 font-sans text-zinc-100 antialiased">
@@ -21,8 +25,9 @@
             <button type="button" data-drawer-open class="-ml-2 rounded-lg p-2 text-zinc-300 hover:bg-white/5 hover:text-white" aria-label="Open menu">
                 <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <a href="{{ route('home') }}" class="text-lg font-extrabold tracking-tight sm:text-xl">
-                Movie<span class="text-brand-gradient">Chimbo</span>
+            <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight sm:text-xl" aria-label="{{ config('shop.name') }} home">
+                <img src="{{ asset('images/logo-mark.png') }}" alt="" class="h-9 w-auto" width="469" height="346">
+                <span class="hidden sm:inline">Movie<span class="text-brand-gradient">Chimbo</span></span>
             </a>
 
             <nav class="ml-6 hidden items-center gap-1 text-sm font-medium lg:flex">
@@ -79,7 +84,7 @@
                         </div>
                     </details>
                 @else
-                    <a href="{{ route('login') }}" class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold hover:bg-white/15">Sign in</a>
+                    <a href="{{ route('login') }}" class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/15">Sign in</a>
                 @endauth
             </div>
         </div>
@@ -90,8 +95,9 @@
         <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" data-drawer-close></div>
         <aside class="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col overflow-y-auto bg-ink-900 shadow-2xl ring-1 ring-white/10">
             <div class="flex h-16 items-center justify-between px-5">
-                <a href="{{ route('home') }}" class="text-lg font-extrabold tracking-tight">
-                    Movie<span class="text-brand-gradient">Chimbo</span>
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
+                    <img src="{{ asset('images/logo-mark.png') }}" alt="" class="h-8 w-auto" width="469" height="346">
+                    <span>Movie<span class="text-brand-gradient">Chimbo</span></span>
                 </a>
                 <button type="button" data-drawer-close class="rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-white" aria-label="Close menu">✕</button>
             </div>
@@ -129,8 +135,9 @@
     <footer class="mt-24 border-t border-white/[0.06] bg-ink-900/40">
         <div class="mx-auto grid max-w-[1440px] gap-8 px-4 py-12 text-sm sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
             <div>
-                <a href="{{ route('home') }}" class="text-lg font-extrabold tracking-tight">
-                    Movie<span class="text-brand-gradient">Chimbo</span>
+                <a href="{{ route('home') }}" class="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
+                    <img src="{{ asset('images/logo-mark.png') }}" alt="" class="h-8 w-auto" width="469" height="346">
+                    <span>Movie<span class="text-brand-gradient">Chimbo</span></span>
                 </a>
                 <p class="mt-3 text-zinc-500">Buy once, watch forever. Stream in HD or download to keep.</p>
             </div>
