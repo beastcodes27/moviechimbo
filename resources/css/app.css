@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Primary #8f001a (crimson). 300/400 are lighter tints for text and focus rings,
+       because #8f001a itself is too dark to read on the near-black background. */
+    --color-brand-300: #ff8fa3;
+    --color-brand-400: #c8143a;
+    --color-brand-500: #8f001a;
+    --color-brand-600: #6d0014;
+    /* Secondary #ffe7ea (blush): text on primary, ratings, active pills. */
+    --color-secondary: #ffe7ea;
+    --color-ink-950: #0b0c10;
+    --color-ink-900: #14161c;
+    --color-ink-800: #1d2028;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 disabled:opacity-50;
+}
+@utility bg-brand-gradient {
+    background-image: linear-gradient(135deg, var(--color-brand-500), #b3002a);
+}
+@utility text-brand-gradient {
+    background-image: linear-gradient(90deg, var(--color-brand-300), var(--color-secondary));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+@utility btn-primary {
+    @apply btn bg-brand-gradient text-secondary shadow-lg shadow-brand-500/30 hover:brightness-125;
+}
+@utility btn-ghost {
+    @apply btn bg-white/5 text-zinc-100 ring-1 ring-white/10 hover:bg-white/10;
+}
+@utility btn-danger {
+    @apply btn bg-red-500/10 text-red-300 ring-1 ring-red-500/30 hover:bg-red-500/20;
+}
+@utility input {
+    @apply block w-full rounded-lg border-0 bg-ink-900 px-3 py-2.5 text-sm text-zinc-100 ring-1 ring-white/10 placeholder:text-zinc-500 focus:ring-2 focus:ring-brand-400 focus:outline-none;
+}
+@utility label {
+    @apply mb-1.5 block text-sm font-medium text-zinc-300;
+}
+@utility card {
+    @apply rounded-2xl bg-ink-900 ring-1 ring-white/[0.06];
+}
+@utility badge {
+    @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1;
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+}
+
+/* Hero slider: slides stack, only the active one is visible. */
+[data-slide] { opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility .7s; }
+[data-slide].is-active { opacity: 1; visibility: visible; }
+[data-tab].is-active { @apply bg-secondary text-brand-500; }
+body.drawer-open { overflow: hidden; }

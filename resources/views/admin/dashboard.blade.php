@@ -1,0 +1,53 @@
+@extends('layouts.admin')
+@section('title', 'Admin dashboard')
+
+@section('admin')
+    <h1 class="text-2xl font-bold">Dashboard</h1>
+
+    <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        @foreach([
+            ['Total revenue', \App\Support\Money::format($revenueCents)],
+            ['Last 30 days', \App\Support\Money::format($revenue30Cents)],
+            ['Paid orders', number_format($ordersCount)],
+            ['Customers', number_format($customersCount)],
+        ] as [$label, $value])
+            <div class="card p-5">
+                <div class="text-sm text-zinc-400">{{ $label }}</div>
+                <div class="mt-1 text-2xl font-bold">{{ $value }}</div>
+            </div>
+        @endforeach
+    </div>
+
+    <div class="mt-8 grid gap-6 xl:grid-cols-2">
+        <div class="card p-5">
+            <h2 class="font-semibold">Top sellers</h2>
+            @forelse($topMovies as $row)
+                <div class="mt-3 flex justify-between text-sm">
+                    <span class="truncate">{{ $row->title }}</span>
+                    <span class="text-zinc-400">{{ $row->sales }} sold · {{ \App\Support\Money::format((int) $row->revenue_cents) }}</span>
+                </div>
+            @empty
+                <p class="mt-3 text-sm text-zinc-500">No sales yet.</p>
+            @endforelse
+        </div>
+
+        <div class="card p-5">
+            <div class="flex items-center justify-between">
+                <h2 class="font-semibold">Recent orders</h2>
+                <a href="{{ route('admin.orders.index') }}" class="text-sm text-zinc-400 hover:text-brand-300">All →</a>
+            </div>
+            @forelse($recentOrders as $order)
+                <a href="{{ route('admin.orders.show', $order) }}" class="mt-3 flex items-center justify-between gap-3 text-sm hover:text-brand-300">
+                    <span class="font-mono">{{ $order->reference }}</span>
+                    <span class="truncate text-zinc-400">{{ $order->user->email }}</span>
+                    <x-status-badge :status="$order->status" />
+                    <span class="font-semibold">{{ $order->total }}</span>
+                </a>
+            @empty
+                <p class="mt-3 text-sm text-zinc-500">No orders yet.</p>
+            @endforelse
+        </div>
+    </div>
+
+    <p class="mt-6 text-sm text-zinc-500">{{ $moviesCount }} movies in the catalog.</p>
+@endsection
