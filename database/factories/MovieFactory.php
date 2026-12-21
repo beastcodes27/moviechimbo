@@ -21,7 +21,7 @@ class MovieFactory extends Factory
             'country' => $this->faker->randomElement(['US', 'GB', 'TZ', 'NG', 'KR']),
             'director' => $this->faker->name(),
             'cast' => implode(', ', [$this->faker->name(), $this->faker->name()]),
-            'price_cents' => $this->faker->randomElement([399, 499, 799, 999, 1299, 1499]),
+            'price_cents' => $this->faker->randomElement([100000, 150000, 200000, 300000, 400000, 500000]),
             'is_published' => true,
             'is_featured' => false,
         ];

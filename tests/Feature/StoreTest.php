@@ -155,7 +155,7 @@ class StoreTest extends TestCase
             'release_year' => 2026,
             'duration_minutes' => 100,
             'age_rating' => 'PG',
-            'price' => '9.99',
+            'price' => '3500',
             'genres' => [$genre->id],
             'is_published' => '1',
             'poster' => UploadedFile::fake()->create('poster.jpg', 50, 'image/jpeg'),
@@ -163,7 +163,7 @@ class StoreTest extends TestCase
         ])->assertRedirect(route('admin.movies.index'));
 
         $movie = Movie::where('title', 'Brand New Film')->firstOrFail();
-        $this->assertSame(999, $movie->price_cents);
+        $this->assertSame(350000, $movie->price_cents);
         $this->assertSame('brand-new-film-2026', $movie->slug);
         $this->assertTrue($movie->genres->contains($genre));
         Storage::disk('public')->assertExists($movie->poster_path);

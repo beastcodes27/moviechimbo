@@ -31,7 +31,7 @@ Run tests with `php artisan test`.
 | Key | Default | Purpose |
 |---|---|---|
 | `SHOP_NAME` | MovieChimbo | Store name |
-| `SHOP_CURRENCY` | USD | Currency for prices and orders |
+| `SHOP_CURRENCY` | TZS | Currency for prices and orders |
 | `PAYMENT_GATEWAY` | demo | Key in `config/shop.php` → `gateways` |
 
 For large video uploads, raise PHP's `upload_max_filesize` and `post_max_size`.

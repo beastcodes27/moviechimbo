@@ -78,7 +78,7 @@ class MovieController extends Controller
             'country' => ['nullable', 'string', 'size:2', 'alpha'],
             'director' => ['nullable', 'string', 'max:255'],
             'cast' => ['nullable', 'string', 'max:255'],
-            'price' => ['required', 'numeric', 'min:0', 'max:9999'],
+            'price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'trailer_url' => ['nullable', 'url', 'max:255'],
             'genres' => ['array'],
             'genres.*' => ['integer', 'exists:genres,id'],

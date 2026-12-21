@@ -32,7 +32,7 @@
                 </div>
                 <div>
                     <label class="label" for="price">Price ({{ config('shop.currency') }})</label>
-                    <input id="price" name="price" type="number" step="0.01" min="0" value="{{ old('price', $movie->exists ? number_format($movie->price_cents / 100, 2, '.', '') : '') }}" class="input" required>
+                    <input id="price" name="price" type="number" step="{{ \App\Support\Money::decimals() ? '0.01' : '1' }}" min="0" value="{{ old('price', $movie->exists ? number_format($movie->price_cents / 100, \App\Support\Money::decimals(), '.', '') : '') }}" class="input" required>
                 </div>
                 <div>
                     <label class="label" for="age_rating">Age rating</label>

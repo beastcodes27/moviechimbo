@@ -23,24 +23,24 @@ class DatabaseSeeder extends Seeder
 
         // Fictional catalog for development.
         $movies = [
-            ['The Last Lighthouse', 'Some lights are meant to be found.', 2024, 118, 'PG-13', 1299, ['Drama', 'Thriller'], true],
-            ['Neon Monsoon', 'The city never sleeps. Neither does the rain.', 2025, 132, 'R', 1499, ['Sci-Fi', 'Action'], true],
-            ['Baobab Kids', 'Big tree. Bigger adventure.', 2023, 94, 'G', 799, ['Animation', 'Adventure', 'Comedy'], true],
-            ['Salt & Saffron', 'A recipe for second chances.', 2022, 106, 'PG', 999, ['Romance', 'Comedy'], false],
-            ['Deep Signal', 'Something answered.', 2026, 141, 'PG-13', 1499, ['Sci-Fi', 'Thriller'], true],
-            ['The Kilimanjaro Line', 'Every summit has a price.', 2021, 124, 'PG-13', 899, ['Adventure', 'Drama'], false],
-            ['Hollow Creek', 'Don\'t go past the bridge.', 2024, 99, 'R', 1099, ['Horror', 'Thriller'], false],
-            ['Midnight Dala Dala', 'One bus. Twelve strangers. No stops.', 2025, 102, 'PG-13', 1199, ['Comedy', 'Action'], true],
-            ['Paper Planets', 'Dream bigger than the sky.', 2020, 88, 'G', 599, ['Animation', 'Sci-Fi'], false],
-            ['Iron Tide', 'The ocean is rising. So are they.', 2023, 137, 'PG-13', 1299, ['Action', 'Sci-Fi'], false],
-            ['Letters to Zanzibar', 'Love, sealed and delayed.', 2019, 112, 'PG', 699, ['Romance', 'Drama'], false],
-            ['The Quiet Herd', 'A year among the giants.', 2022, 85, 'G', 499, ['Documentary'], false],
-            ['Ghost Market', 'Everything is for sale. Even you.', 2026, 109, 'R', 1399, ['Horror'], false],
-            ['Run, Amani, Run', 'Speed is in her blood.', 2021, 115, 'PG', 899, ['Drama', 'Adventure'], false],
-            ['Clockwork Heist', 'Timing is everything.', 2024, 121, 'PG-13', 1199, ['Action', 'Thriller', 'Comedy'], false],
-            ['Coral Kingdom', 'Beneath the surface, a world at risk.', 2025, 92, 'G', 599, ['Documentary', 'Adventure'], false],
-            ['Static Hearts', 'Two frequencies. One love song.', 2023, 104, 'PG-13', 899, ['Romance', 'Sci-Fi'], false],
-            ['The Cellar Door', 'Some doors should stay closed.', 2020, 96, 'R', 799, ['Horror', 'Thriller'], false],
+            ['The Last Lighthouse', 'Some lights are meant to be found.', 2024, 118, 'PG-13', 4000, ['Drama', 'Thriller'], true],
+            ['Neon Monsoon', 'The city never sleeps. Neither does the rain.', 2025, 132, 'R', 5000, ['Sci-Fi', 'Action'], true],
+            ['Baobab Kids', 'Big tree. Bigger adventure.', 2023, 94, 'G', 2000, ['Animation', 'Adventure', 'Comedy'], true],
+            ['Salt & Saffron', 'A recipe for second chances.', 2022, 106, 'PG', 3000, ['Romance', 'Comedy'], false],
+            ['Deep Signal', 'Something answered.', 2026, 141, 'PG-13', 5000, ['Sci-Fi', 'Thriller'], true],
+            ['The Kilimanjaro Line', 'Every summit has a price.', 2021, 124, 'PG-13', 2500, ['Adventure', 'Drama'], false],
+            ['Hollow Creek', 'Don\'t go past the bridge.', 2024, 99, 'R', 3000, ['Horror', 'Thriller'], false],
+            ['Midnight Dala Dala', 'One bus. Twelve strangers. No stops.', 2025, 102, 'PG-13', 3500, ['Comedy', 'Action'], true],
+            ['Paper Planets', 'Dream bigger than the sky.', 2020, 88, 'G', 1500, ['Animation', 'Sci-Fi'], false],
+            ['Iron Tide', 'The ocean is rising. So are they.', 2023, 137, 'PG-13', 4000, ['Action', 'Sci-Fi'], false],
+            ['Letters to Zanzibar', 'Love, sealed and delayed.', 2019, 112, 'PG', 2000, ['Romance', 'Drama'], false],
+            ['The Quiet Herd', 'A year among the giants.', 2022, 85, 'G', 1000, ['Documentary'], false],
+            ['Ghost Market', 'Everything is for sale. Even you.', 2026, 109, 'R', 4500, ['Horror'], false],
+            ['Run, Amani, Run', 'Speed is in her blood.', 2021, 115, 'PG', 2500, ['Drama', 'Adventure'], false],
+            ['Clockwork Heist', 'Timing is everything.', 2024, 121, 'PG-13', 3500, ['Action', 'Thriller', 'Comedy'], false],
+            ['Coral Kingdom', 'Beneath the surface, a world at risk.', 2025, 92, 'G', 1500, ['Documentary', 'Adventure'], false],
+            ['Static Hearts', 'Two frequencies. One love song.', 2023, 104, 'PG-13', 2500, ['Romance', 'Sci-Fi'], false],
+            ['The Cellar Door', 'Some doors should stay closed.', 2020, 96, 'R', 2000, ['Horror', 'Thriller'], false],
         ];
 
         foreach ($movies as [$title, $tagline, $year, $minutes, $rating, $price, $movieGenres, $featured]) {
@@ -54,7 +54,7 @@ class DatabaseSeeder extends Seeder
                 'country' => fake()->randomElement(['US', 'GB', 'TZ', 'KE', 'NG', 'ZA', 'KR', 'IN']),
                 'director' => fake()->name(),
                 'cast' => implode(', ', [fake()->name(), fake()->name(), fake()->name()]),
-                'price_cents' => $price,
+                'price_cents' => $price * 100, // TSh -> minor units
                 'is_published' => true,
                 'is_featured' => $featured,
             ]);
