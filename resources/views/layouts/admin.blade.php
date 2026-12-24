@@ -9,6 +9,7 @@
                 'admin.dashboard' => ['Dashboard', 'admin.dashboard'],
                 'admin.movies.index' => ['Movies', 'admin.movies.*'],
                 'admin.genres.index' => ['Genres', 'admin.genres.*'],
+                'admin.users.index' => ['Users', 'admin.users.*'],
                 'admin.orders.index' => ['Orders', 'admin.orders.*'],
                 'admin.withdrawals.index' => ['Balance', 'admin.withdrawals.*'],
                 'admin.payments.index' => ['Payments', 'admin.payments.*'],

@@ -64,6 +64,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
     Route::resource('withdrawals', Admin\WithdrawalController::class)->only(['index', 'store', 'destroy']);
+    Route::resource('users', Admin\UserController::class)->only(['index', 'show']);
     Route::get('payments', [Admin\PaymentGatewayController::class, 'index'])->name('payments.index');
     Route::put('payments/{gateway}', [Admin\PaymentGatewayController::class, 'update'])->name('payments.update');
     Route::post('payments/{gateway}/activate', [Admin\PaymentGatewayController::class, 'activate'])->name('payments.activate');

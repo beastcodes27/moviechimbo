@@ -8,14 +8,14 @@
 
     <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
         @foreach([
-            ['Last 30 days', \App\Support\Money::format($revenue30Cents)],
-            ['Paid orders', number_format($ordersCount)],
-            ['Customers', number_format($customersCount)],
-        ] as [$label, $value])
-            <div class="card p-5">
-                <div class="text-sm text-zinc-400">{{ $label }}</div>
+            ['Last 30 days', \App\Support\Money::format($revenue30Cents), null],
+            ['Paid orders', number_format($ordersCount), route('admin.orders.index', ['status' => 'paid'])],
+            ['Customers', number_format($customersCount), route('admin.users.index')],
+        ] as [$label, $value, $href])
+            <{{ $href ? 'a' : 'div' }} @if($href) href="{{ $href }}" @endif class="card block p-5 {{ $href ? 'transition hover:ring-white/20' : '' }}">
+                <div class="text-sm text-zinc-400">{{ $label }} @if($href)<span class="text-zinc-600">→</span>@endif</div>
                 <div class="mt-1 text-2xl font-bold">{{ $value }}</div>
-            </div>
+            </{{ $href ? 'a' : 'div' }}>
         @endforeach
     </div>
 

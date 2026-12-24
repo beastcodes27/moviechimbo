@@ -21,6 +21,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Track sign-ins (login, registration and "remember me" all fire this).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
+            $user = $event->user;
+            $user::withoutTimestamps(fn () => $user->forceFill(['last_login_at' => now(), 'last_seen_at' => now()])->saveQuietly());
+        });
+
         Paginator::useTailwind();
 
         View::composer('layouts.app', function ($view) {

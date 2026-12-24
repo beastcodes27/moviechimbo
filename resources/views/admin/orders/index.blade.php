@@ -24,7 +24,7 @@
                 @forelse($orders as $order)
                     <tr>
                         <td class="px-4 py-3"><a href="{{ route('admin.orders.show', $order) }}" class="font-mono text-brand-300 hover:underline">{{ $order->reference }}</a></td>
-                        <td class="px-4 py-3">{{ $order->user->email }}</td>
+                        <td class="px-4 py-3"><a href="{{ route('admin.users.show', $order->user) }}" class="hover:text-brand-300">{{ $order->user->email }}</a></td>
                         <td class="px-4 py-3 text-zinc-400">{{ $order->created_at->format('M j, Y H:i') }}</td>
                         <td class="px-4 py-3">{{ $order->items_count }}</td>
                         <td class="px-4 py-3"><x-status-badge :status="$order->status" /></td>

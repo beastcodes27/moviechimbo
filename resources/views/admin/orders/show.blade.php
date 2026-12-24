@@ -9,7 +9,7 @@
     </div>
 
     <dl class="card mt-6 grid gap-x-8 gap-y-3 p-5 text-sm sm:grid-cols-2">
-        <div><dt class="text-zinc-500">Customer</dt><dd>{{ $order->user->name }} · {{ $order->user->email }}</dd></div>
+        <div><dt class="text-zinc-500">Customer</dt><dd><a href="{{ route('admin.users.show', $order->user) }}" class="hover:text-brand-300">{{ $order->user->name }} · {{ $order->user->email }}</a></dd></div>
         <div><dt class="text-zinc-500">Placed</dt><dd>{{ $order->created_at->format('M j, Y H:i') }}</dd></div>
         <div><dt class="text-zinc-500">Gateway</dt><dd>{{ $order->payment_gateway ?? '—' }}</dd></div>
         <div><dt class="text-zinc-500">Payment reference</dt><dd class="font-mono">{{ $order->payment_reference ?? '—' }}</dd></div>
