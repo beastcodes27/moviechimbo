@@ -12,7 +12,10 @@ class LibraryController extends Controller
     public function index(Request $request)
     {
         return view('library.index', [
-            'movies' => $request->user()->library()->with('genres')->orderByPivot('created_at', 'desc')->paginate(24),
+            // Admins see the whole catalogue; customers see what they bought.
+            'movies' => $request->user()->is_admin
+                ? Movie::with('genres')->orderBy('title')->paginate(24)
+                : $request->user()->library()->with('genres')->orderByPivot('created_at', 'desc')->paginate(24),
         ]);
     }
 
@@ -44,7 +47,7 @@ class LibraryController extends Controller
 
     private function authorizeOwner(Request $request, Movie $movie): void
     {
-        abort_unless($request->user()->owns($movie) || $request->user()->is_admin, 403);
+        abort_unless($request->user()->canWatch($movie), 403);
     }
 
     private function videoPath(Movie $movie): string

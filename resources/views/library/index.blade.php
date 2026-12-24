@@ -4,7 +4,7 @@
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
     <h1 class="text-3xl font-bold tracking-tight">My library</h1>
-    <p class="mt-1 text-sm text-zinc-400">Movies you own. Watch them as often as you like.</p>
+    <p class="mt-1 text-sm text-zinc-400">{{ auth()->user()->is_admin ? 'Admin access: every movie in the catalogue, including drafts.' : 'Movies you own. Watch them as often as you like.' }}</p>
 
     @if($movies->isEmpty())
         <div class="card mt-8 p-12 text-center">

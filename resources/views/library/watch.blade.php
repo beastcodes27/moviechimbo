@@ -6,16 +6,13 @@
     <a href="{{ route('library.index') }}" class="text-sm text-zinc-400 hover:text-white">← My library</a>
 
     <div class="mt-4 aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
-        @if($movie->video_path)
-            <video controls controlsList="nodownload" class="size-full" preload="metadata">
-                <source src="{{ route('library.stream', $movie) }}">
-                Your browser does not support HTML5 video.
-            </video>
+        @if($source = $movie->video_source)
+            <x-video-player :source="$source" :title="$movie->title" :poster="$movie->poster_url" />
         @else
             <div class="grid size-full place-items-center p-8 text-center text-zinc-400">
                 <div>
                     <div class="text-5xl">🎬</div>
-                    <p class="mt-4">The video file for this title hasn't been uploaded yet.</p>
+                    <p class="mt-4">The video for this title hasn't been added yet.</p>
                     <p class="text-sm text-zinc-500">It will appear here automatically once it's available.</p>
                 </div>
             </div>

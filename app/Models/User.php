@@ -38,6 +38,12 @@ class User extends Authenticatable
         return $this->belongsToMany(Movie::class, 'purchases')->withTimestamps()->withPivot('order_id');
     }
 
+    /** Buyers can watch what they bought; admins can watch every movie. */
+    public function canWatch(Movie $movie): bool
+    {
+        return $this->is_admin || $this->owns($movie);
+    }
+
     public function owns(Movie $movie): bool
     {
         return $this->library()->whereKey($movie->id)->exists();

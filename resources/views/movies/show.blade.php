@@ -41,7 +41,7 @@
                     <a href="{{ route('library.watch', $movie) }}" class="btn-primary rounded-full px-7 py-3">
                         <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Watch now
                     </a>
-                    <span class="text-sm font-medium text-secondary">✓ In your library</span>
+                    <span class="text-sm font-medium text-secondary">{{ auth()->user()->is_admin ? '✓ Admin access' : '✓ In your library' }}</span>
                 @elseif($inCart)
                     <a href="{{ route('cart.index') }}" class="btn-primary rounded-full px-7 py-3">Go to checkout →</a>
                     <span class="text-sm text-zinc-400">In your cart</span>
@@ -52,7 +52,7 @@
                             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Buy · {{ $movie->price }}
                         </button>
                     </form>
-                    @if($movie->trailer_embed_url)
+                    @if($movie->has_trailer)
                         <a href="#trailer" class="btn-ghost rounded-full px-6 py-3">Trailer</a>
                     @endif
                 @endif
@@ -71,12 +71,11 @@
     </div>
 </section>
 
-@if($movie->trailer_embed_url)
+@if($movie->has_trailer)
     <section id="trailer" class="mx-auto mt-4 max-w-[1440px] scroll-mt-20 px-4 sm:px-8">
         <h2 class="mb-4 text-xl font-extrabold sm:text-2xl">Trailer</h2>
         <div class="aspect-video max-w-4xl overflow-hidden rounded-2xl ring-1 ring-white/10">
-            <iframe src="{{ $movie->trailer_embed_url }}" class="size-full" title="{{ $movie->title }} trailer"
-                    allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+            <x-video-player :source="$movie->trailer_source" :title="$movie->title.' trailer'" :poster="$movie->poster_url" />
         </div>
     </section>
 @endif

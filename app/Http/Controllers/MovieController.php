@@ -60,7 +60,7 @@ class MovieController extends Controller
         return view('movies.show', [
             'movie' => $movie,
             'related' => $related,
-            'owned' => $request->user()?->owns($movie) ?? false,
+            'owned' => $request->user()?->canWatch($movie) ?? false,
             'inCart' => $cart->has($movie),
         ]);
     }
