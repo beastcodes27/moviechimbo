@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['user_id', 'reference', 'status', 'total_cents', 'currency', 'payment_gateway', 'payment_reference', 'paid_at'])]
+#[Fillable(['user_id', 'reference', 'status', 'total_cents', 'currency', 'payment_gateway', 'gateway_order_id', 'payment_reference', 'paid_at'])]
 class Order extends Model
 {
     public const PENDING = 'pending';
@@ -47,6 +47,21 @@ class Order extends Model
     public function getTotalAttribute(): string
     {
         return Money::format($this->total_cents, $this->currency);
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === self::PENDING;
+    }
+
+    /** Apply a gateway's answer (from checkout, a status check or a webhook). Paid orders never go back. */
+    public function applyPaymentResult(\App\Payments\PaymentResult $result): void
+    {
+        if ($result->status === \App\Payments\PaymentResult::PAID) {
+            $this->markPaid($result->reference);
+        } elseif ($result->status === \App\Payments\PaymentResult::FAILED && $this->refresh()->isPending()) {
+            $this->markFailed();
+        }
     }
 
     public function isPaid(): bool

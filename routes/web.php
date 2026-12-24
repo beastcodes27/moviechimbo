@@ -21,6 +21,12 @@ Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/{movie}', [CartController::class, 'store'])->name('cart.store');
 Route::delete('/cart/{movie}', [CartController::class, 'destroy'])->name('cart.destroy');
 
+// Payment provider callbacks (no session, no CSRF: each gateway verifies the signature)
+Route::post('/payments/webhook/{gateway}', App\Http\Controllers\PaymentWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->withoutMiddleware([Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->name('payments.webhook');
+
 // Auth
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -37,6 +43,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::get('/orders/{order}/status', [OrderController::class, 'status'])->middleware('throttle:60,1')->name('orders.status');
 
     Route::get('/library', [LibraryController::class, 'index'])->name('library.index');
     Route::get('/library/{movie}/watch', [LibraryController::class, 'watch'])->name('library.watch');
@@ -56,4 +63,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('movies.episodes', Admin\EpisodeController::class)->except(['create', 'show'])->scoped();
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
+    Route::resource('withdrawals', Admin\WithdrawalController::class)->only(['index', 'store', 'destroy']);
+    Route::get('payments', [Admin\PaymentGatewayController::class, 'index'])->name('payments.index');
+    Route::put('payments/{gateway}', [Admin\PaymentGatewayController::class, 'update'])->name('payments.update');
+    Route::post('payments/{gateway}/activate', [Admin\PaymentGatewayController::class, 'activate'])->name('payments.activate');
 });

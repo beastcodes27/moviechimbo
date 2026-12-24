@@ -6,6 +6,7 @@ use App\Models\Genre;
 use App\Models\Movie;
 use App\Models\Order;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -294,6 +295,28 @@ class StoreTest extends TestCase
         $this->get(route('library.episodes.download', [$series, $ep1]))->assertDownload();
         // An episode can't be reached through a series the buyer owns.
         $this->get(route('library.episodes.stream', [$series, $foreign]))->assertNotFound();
+    }
+
+    public function test_dashboard_shows_available_and_collected_balance(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach ([[500000, Order::PAID], [300000, Order::PAID], [900000, Order::PENDING]] as [$cents, $status]) {
+            Order::create(['user_id' => $admin->id, 'status' => $status, 'total_cents' => $cents, 'currency' => 'TZS']);
+        }
+        $this->actingAs($admin);
+
+        // Collected = paid orders only (TSh 8,000); nothing withdrawn yet.
+        $this->get(route('admin.dashboard'))->assertSeeInOrder(['Available balance', 'TSh 8,000', 'Total collected', 'TSh 8,000']);
+
+        $this->post(route('admin.withdrawals.store'), ['amount' => '3000', 'method' => 'M-Pesa'])->assertSessionHasNoErrors();
+        $this->get(route('admin.dashboard'))->assertSeeInOrder(['Available balance', 'TSh 5,000', 'Total collected', 'TSh 8,000', 'TSh 3,000 withdrawn']);
+
+        // Can't take out more than is available.
+        $this->post(route('admin.withdrawals.store'), ['amount' => '6000'])->assertSessionHasErrors('amount');
+        $this->assertSame(1, Withdrawal::count());
+
+        // Customers can't reach it.
+        $this->actingAs(User::factory()->create())->get(route('admin.withdrawals.index'))->assertForbidden();
     }
 
     public function test_deleting_a_purchased_movie_unpublishes_instead(): void

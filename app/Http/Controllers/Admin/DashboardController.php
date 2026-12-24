@@ -7,6 +7,7 @@ use App\Models\Movie;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Support\Balance;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -16,7 +17,9 @@ class DashboardController extends Controller
         $paid = Order::where('status', Order::PAID);
 
         return view('admin.dashboard', [
-            'revenueCents' => (clone $paid)->sum('total_cents'),
+            'collectedCents' => Balance::collectedCents(),
+            'withdrawnCents' => Balance::withdrawnCents(),
+            'availableCents' => Balance::availableCents(),
             'revenue30Cents' => (clone $paid)->where('paid_at', '>=', now()->subDays(30))->sum('total_cents'),
             'ordersCount' => (clone $paid)->count(),
             'customersCount' => User::where('is_admin', false)->count(),

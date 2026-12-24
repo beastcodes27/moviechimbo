@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    // Optional fallbacks; values saved in Admin → Payments take priority.
+    'sonicpesa' => [
+        'api_key' => env('SONICPESA_API_KEY'),
+        'api_secret' => env('SONICPESA_API_SECRET'),
+    ],
+
 ];

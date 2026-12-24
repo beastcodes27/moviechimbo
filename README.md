@@ -9,7 +9,7 @@ A Laravel 13 store for selling digital movies: customers browse, buy once, and s
 - **Library:** buyers stream (with seeking) or download; video files live on the private disk and are served only after an ownership check
 - **Orders:** history and receipts for customers
 - **Admin** (`/admin`): sales dashboard, movie CRUD with poster and video upload, genres, orders. Deleting a movie someone bought unpublishes it instead, so buyers keep access.
-- **Payments:** pluggable `App\Payments\PaymentGateway`. Ships with a demo gateway (no real charges; card numbers ending in `0002` are declined).
+- **Payments:** several gateways; an admin picks the active one under **Admin → Payments**. Ships with SonicPesa (mobile money USSD push + optional cards) and a demo gateway (no real charges; card numbers ending in `0002` are declined).
 
 ## Setup
 
@@ -32,13 +32,20 @@ Run tests with `php artisan test`.
 |---|---|---|
 | `SHOP_NAME` | MovieChimbo | Store name |
 | `SHOP_CURRENCY` | TZS | Currency for prices and orders |
-| `PAYMENT_GATEWAY` | demo | Key in `config/shop.php` → `gateways` |
+| `PAYMENT_GATEWAY` | demo | Gateway used until an admin activates one in Admin → Payments |
+| `SONICPESA_API_KEY` / `SONICPESA_API_SECRET` | – | Optional fallbacks; settings saved in Admin → Payments win |
 
 For large video uploads, raise PHP's `upload_max_filesize` and `post_max_size`.
 
-## Adding a real payment provider
+## Payment gateways
 
-1. Create a class implementing `App\Payments\PaymentGateway`.
-2. In `charge()`, return `PaymentResult::paid($ref)` for instant payments, or `PaymentResult::redirect($url)` for hosted checkout pages (Stripe Checkout, M-Pesa, PayPal…).
-3. For redirect or webhook flows, add a webhook route that verifies the provider's signature and calls `$order->markPaid($ref)`; it is idempotent.
-4. Register it in `config/shop.php` and set `PAYMENT_GATEWAY`.
+Admins enter each gateway's credentials (stored encrypted) and choose which one checkout uses under **Admin → Payments**.
+
+**SonicPesa:** enter the API key and secret from the SonicPesa dashboard (API Settings), then set the webhook URL shown on the admin page (`/payments/webhook/sonicpesa`) in the SonicPesa dashboard. Mobile money payments send a USSD prompt; the order page waits and updates itself (it also checks `order_status` directly, so a slow webhook doesn't leave customers stuck). Webhooks are verified with `X-SonicPesa-Signature` (HMAC-SHA256 of the body with the API secret), and amounts below the order total are refused.
+
+### Adding another provider
+
+1. Extend `App\Payments\Gateway` and implement `name()`, `label()` and `charge()`. Describe admin settings in `settingsFields()` and checkout inputs in `checkoutView()` / `checkoutRules()`.
+2. `charge()` returns `PaymentResult::paid($ref)`, `PaymentResult::pending($providerId, $message, $redirectUrl)` or `PaymentResult::failed($message)`.
+3. For async providers, implement `status()` and `parseWebhook()` (verify the signature there). Callbacks arrive at `/payments/webhook/{name}`.
+4. Register the class in `config/shop.php` → `gateways`. It then appears in Admin → Payments.

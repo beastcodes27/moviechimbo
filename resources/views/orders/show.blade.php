@@ -12,6 +12,26 @@
         <x-status-badge :status="$order->status" />
     </div>
 
+    @if($order->isPending())
+        {{-- Waiting for the customer to approve on their phone (or finish on the card page) --}}
+        <div data-payment-poll="{{ route('orders.status', $order) }}" class="card mt-6 flex items-start gap-4 p-5 ring-1 ring-brand-400/30">
+            <span class="relative mt-1 flex size-3 shrink-0">
+                <span class="absolute inline-flex size-full animate-ping rounded-full bg-brand-300 opacity-75"></span>
+                <span class="relative inline-flex size-3 rounded-full bg-brand-300"></span>
+            </span>
+            <div>
+                <h2 class="font-semibold">Waiting for your payment…</h2>
+                <p class="mt-1 text-sm text-zinc-300">{{ session('payment_message') ?? 'Approve the payment on your phone by entering your mobile money PIN. This page updates by itself.' }}</p>
+                <p class="mt-3 text-xs text-zinc-500">Didn't get a prompt? <a href="{{ route('checkout.create') }}" class="text-brand-300 hover:underline">Try again</a>. Your movies stay in your cart until payment goes through.</p>
+            </div>
+        </div>
+    @elseif($order->status === \App\Models\Order::FAILED)
+        <div class="card mt-6 p-5 ring-1 ring-red-500/30">
+            <h2 class="font-semibold text-red-300">Payment didn't go through</h2>
+            <p class="mt-1 text-sm text-zinc-400">No money was taken for this order. <a href="{{ route('checkout.create') }}" class="text-brand-300 hover:underline">Try again</a>.</p>
+        </div>
+    @endif
+
     <div class="card mt-8 divide-y divide-white/5">
         @foreach($order->items as $item)
             <div class="flex items-center justify-between gap-4 p-4">

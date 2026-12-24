@@ -4,9 +4,10 @@
 @section('admin')
     <h1 class="text-2xl font-bold">Dashboard</h1>
 
-    <div class="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <x-admin-balance :available="$availableCents" :collected="$collectedCents" :withdrawn="$withdrawnCents" manage class="mt-6" />
+
+    <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
         @foreach([
-            ['Total revenue', \App\Support\Money::format($revenueCents)],
             ['Last 30 days', \App\Support\Money::format($revenue30Cents)],
             ['Paid orders', number_format($ordersCount)],
             ['Customers', number_format($customersCount)],

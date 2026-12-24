@@ -4,13 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Payments\PaymentGateway;
+use App\Payments\PaymentResult;
 use App\Services\Cart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class CheckoutController extends Controller
 {
-    public function create(Request $request, Cart $cart)
+    public function create(Request $request, Cart $cart, PaymentGateway $gateway)
     {
         $movies = $cart->movies($request->user()->id);
 
@@ -21,7 +22,7 @@ class CheckoutController extends Controller
         return view('checkout.create', [
             'movies' => $movies,
             'totalCents' => $movies->sum('price_cents'),
-            'gateway' => config('shop.gateway'),
+            'gateway' => $gateway,
         ]);
     }
 
@@ -34,12 +35,11 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index')->with('status', 'Your cart is empty.');
         }
 
-        if ($gateway->name() === 'demo') {
-            $request->validate([
-                'card_name' => ['required', 'string', 'max:100'],
-                'card_number' => ['required', 'string', 'regex:/^[\d\s]{12,23}$/'],
-            ]);
+        if (! $gateway->isConfigured()) {
+            return back()->withErrors(['payment' => 'Payments are temporarily unavailable. Please try again later.']);
         }
+
+        $request->validate($gateway->checkoutRules());
 
         // Prices are taken from the database at this moment, never from the form.
         $order = DB::transaction(function () use ($user, $movies, $gateway) {
@@ -64,20 +64,27 @@ class CheckoutController extends Controller
 
         $result = $gateway->charge($order, $request);
 
-        return match ($result->status) {
-            'paid' => $this->complete($order, $result->reference, $cart),
-            'redirect' => redirect()->away($result->redirectUrl),
-            default => tap(back()->withInput($request->except('card_number'))
-                ->withErrors(['payment' => $result->message]), fn () => $order->markFailed()),
-        };
-    }
+        if ($result->gatewayOrderId) {
+            $order->update(['gateway_order_id' => $result->gatewayOrderId]);
+        }
 
-    private function complete(Order $order, ?string $reference, Cart $cart)
-    {
-        $order->markPaid($reference);
-        $cart->clear();
+        if ($result->status === PaymentResult::FAILED) {
+            $order->markFailed();
 
-        return redirect()->route('orders.show', $order)
-            ->with('status', 'Payment successful! Your movies are ready in your library.');
+            return back()->withInput($request->except('card_number'))->withErrors(['payment' => $result->message]);
+        }
+
+        if ($result->status === PaymentResult::PAID) {
+            $order->markPaid($result->reference);
+            $cart->clear();
+
+            return redirect()->route('orders.show', $order)
+                ->with('status', 'Payment successful! Your movies are ready in your library.');
+        }
+
+        // Pending: a hosted page to finish on, or a prompt on the customer's phone.
+        return $result->redirectUrl
+            ? redirect()->away($result->redirectUrl)
+            : redirect()->route('orders.show', $order)->with('payment_message', $result->message);
     }
 }

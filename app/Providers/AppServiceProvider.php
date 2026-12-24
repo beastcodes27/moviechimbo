@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Payments\GatewayManager;
 use App\Payments\PaymentGateway;
 use App\Services\Cart;
 use Illuminate\Pagination\Paginator;
@@ -14,13 +15,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(Cart::class, fn ($app) => new Cart($app['session.store']));
 
-        $this->app->bind(PaymentGateway::class, function ($app) {
-            $key = config('shop.gateway');
-            $class = config("shop.gateways.{$key}")
-                ?? throw new \RuntimeException("Unknown payment gateway [{$key}].");
-
-            return $app->make($class);
-        });
+        // The gateway checkout uses is the one the admin activated (Admin → Payments).
+        $this->app->bind(PaymentGateway::class, fn ($app) => $app->make(GatewayManager::class)->active());
     }
 
     public function boot(): void
