@@ -24,10 +24,14 @@
                 @if($movie->rating)
                     <span class="flex items-center gap-1 text-lg font-extrabold text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
                 @endif
-                <span class="rounded bg-brand-gradient px-1.5 py-0.5 text-xs font-extrabold text-secondary">HD</span>
+                @if($movie->isSeries())
+                    <span class="rounded bg-secondary px-1.5 py-0.5 text-xs font-extrabold tracking-wider text-brand-500 uppercase">Series</span>
+                @else
+                    <span class="rounded bg-brand-gradient px-1.5 py-0.5 text-xs font-extrabold text-secondary">HD</span>
+                @endif
                 <span class="text-zinc-300">{{ $movie->release_year }}</span>
                 @if($movie->country)<span class="text-zinc-300">{{ $movie->country }}</span>@endif
-                <span class="text-zinc-300">{{ $movie->runtime }}</span>
+                <span class="text-zinc-300">{{ $movie->length_label }}</span>
                 <span class="rounded border border-white/20 px-1.5 text-xs text-zinc-300">{{ $movie->age_rating }}</span>
             </div>
             <div class="mt-4 flex flex-wrap gap-2">
@@ -58,7 +62,7 @@
                 @endif
             </div>
             @unless($owned)
-                <p class="mt-3 text-xs text-zinc-500">Buy once · HD stream & download · No expiry</p>
+                <p class="mt-3 text-xs text-zinc-500">{{ $movie->isSeries() ? 'Buy once · every episode, including ones added later · No expiry' : 'Buy once · HD stream & download · No expiry' }}</p>
             @endunless
 
             <p class="mt-8 max-w-3xl leading-relaxed text-zinc-300">{{ $movie->synopsis }}</p>
@@ -76,6 +80,42 @@
         <h2 class="mb-4 text-xl font-extrabold sm:text-2xl">Trailer</h2>
         <div class="aspect-video max-w-4xl overflow-hidden rounded-2xl ring-1 ring-white/10">
             <x-video-player :source="$movie->trailer_source" :title="$movie->title.' trailer'" :poster="$movie->poster_url" />
+        </div>
+    </section>
+@endif
+
+@if($movie->isSeries() && $seasons->isNotEmpty())
+    {{-- Episode guide: titles for everyone, play links for people who can watch --}}
+    <section id="episodes" class="mx-auto mt-12 max-w-[1440px] scroll-mt-20 px-4 sm:px-8">
+        <x-section-heading title="Episodes" />
+        <div class="space-y-8">
+            @foreach($seasons as $season => $list)
+                <div>
+                    <h3 class="mb-3 font-ticket text-xs tracking-[0.25em] text-zinc-500 uppercase">Season {{ $season }} · {{ $list->count() }} {{ Str::plural('episode', $list->count()) }}</h3>
+                    <ol class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach($list as $ep)
+                            <li>
+                                @if($owned)
+                                    <a href="{{ route('library.watch', [$movie, 'episode' => $ep->id]) }}" class="group flex items-center gap-4 rounded-lg bg-ink-900 px-4 py-3 ring-1 ring-white/[0.06] hover:ring-brand-400/40">
+                                @else
+                                    <div class="flex items-center gap-4 rounded-lg bg-ink-900 px-4 py-3 ring-1 ring-white/[0.06]">
+                                @endif
+                                    <span class="w-8 font-display text-2xl text-zinc-600 group-hover:text-brand-300">{{ $ep->number }}</span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate text-sm font-semibold">{{ $ep->display_title }}</span>
+                                        @if($ep->duration_minutes)<span class="text-xs text-zinc-500">{{ $ep->duration_minutes }}m</span>@endif
+                                    </span>
+                                    @if($owned)
+                                        <svg class="size-4 text-zinc-500 group-hover:text-brand-300" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                                    @else
+                                        <svg class="size-4 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-label="Locked"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                                    @endif
+                                @if($owned)</a>@else</div>@endif
+                            </li>
+                        @endforeach
+                    </ol>
+                </div>
+            @endforeach
         </div>
     </section>
 @endif

@@ -22,7 +22,7 @@
                         <x-poster :movie="$movie" class="w-16 shrink-0 rounded-md [&_span]:hidden" />
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate font-bold group-hover:text-brand-300">{{ $movie->title }}</h2>
-                            <p class="truncate text-xs text-zinc-500">{{ $movie->meta_line }} · {{ $movie->runtime }}</p>
+                            <p class="truncate text-xs text-zinc-500">{{ $movie->meta_line }} · {{ $movie->length_label }}</p>
                             <p class="mt-1 text-xs text-zinc-400">
                                 @if($tab === 'bestsellers'){{ $movie->buyers_count }} {{ Str::plural('sale', $movie->buyers_count) }} · @endif
                                 <span class="font-semibold text-zinc-200">{{ $movie->price }}</span>

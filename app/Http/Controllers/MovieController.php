@@ -15,10 +15,13 @@ class MovieController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'genre' => ['nullable', 'string', 'exists:genres,slug'],
             'sort' => ['nullable', 'in:newest,oldest,rating,price_asc,price_desc,title'],
+            'type' => ['nullable', 'in:movie,series'],
         ]);
 
         $movies = Movie::published()
+            ->ofType($request->type)
             ->with('genres')
+            ->withCount('episodes')
             ->when($request->q, function ($q, $term) {
                 $q->where(fn ($w) => $w->where('title', 'like', "%{$term}%")
                     ->orWhere('director', 'like', "%{$term}%")
@@ -61,6 +64,7 @@ class MovieController extends Controller
             'movie' => $movie,
             'related' => $related,
             'owned' => $request->user()?->canWatch($movie) ?? false,
+            'seasons' => $movie->isSeries() ? $movie->episodes()->get()->groupBy('season') : collect(),
             'inCart' => $cart->has($movie),
         ]);
     }

@@ -26,7 +26,7 @@
                                             <span class="text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
                                         @endif
                                         <span>{{ $movie->release_year }}</span>
-                                        <span>{{ $movie->runtime }}</span>
+                                        <span>{{ $movie->length_label }}</span>
                                         <span class="border border-white/25 px-1.5">{{ $movie->age_rating }}</span>
                                         <span class="text-zinc-500">{{ $movie->genres->pluck('name')->join(' / ') }}</span>
                                     </div>

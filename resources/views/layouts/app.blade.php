@@ -16,7 +16,8 @@
     @php
         $nav = [
             ['Home', route('home'), request()->routeIs('home')],
-            ['Movies', route('movies.index'), request()->routeIs('movies.*') && ! request('sort')],
+            ['Movies', route('movies.index', ['type' => 'movie']), request()->routeIs('movies.index') && request('type') === 'movie'],
+            ['Series', route('movies.index', ['type' => 'series']), request()->routeIs('movies.index') && request('type') === 'series'],
             ['Recently Added', route('movies.index', ['sort' => 'newest']), request('sort') === 'newest'],
             ['Ranking', route('ranking'), request()->routeIs('ranking')],
         ];

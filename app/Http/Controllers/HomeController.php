@@ -9,9 +9,9 @@ class HomeController extends Controller
 {
     public function __invoke()
     {
-        $slides = Movie::published()->where('is_featured', true)->with('genres')->latest()->take(6)->get();
+        $slides = Movie::published()->where('is_featured', true)->with('genres')->withCount('episodes')->latest()->take(6)->get();
         if ($slides->isEmpty()) {
-            $slides = Movie::published()->with('genres')->latest()->take(3)->get();
+            $slides = Movie::published()->with('genres')->withCount('episodes')->latest()->take(3)->get();
         }
 
         // "Trending" = best sellers first, then highest rated.

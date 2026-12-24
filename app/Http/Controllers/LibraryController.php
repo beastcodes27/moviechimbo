@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Episode;
 use App\Models\Movie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -21,40 +22,75 @@ class LibraryController extends Controller
 
     public function watch(Request $request, Movie $movie)
     {
-        $this->authorizeOwner($request, $movie);
+        $this->authorizeViewer($request, $movie);
 
-        return view('library.watch', ['movie' => $movie]);
+        if (! $movie->isSeries()) {
+            return view('library.watch', ['movie' => $movie, 'episode' => null, 'source' => $movie->video_source]);
+        }
+
+        // Series: play ?episode=<id>, or the first episode.
+        $episodes = $movie->episodes()->get();
+        $episode = $episodes->firstWhere('id', (int) $request->query('episode')) ?? $episodes->first();
+        $index = $episode ? $episodes->search(fn ($e) => $e->is($episode)) : null;
+
+        return view('library.watch', [
+            'movie' => $movie,
+            'episode' => $episode,
+            'source' => $episode?->setRelation('movie', $movie)->video_source,
+            'seasons' => $episodes->groupBy('season'),
+            'next' => $index !== null ? $episodes->get($index + 1) : null,
+        ]);
     }
 
     /** Streams the file. BinaryFileResponse handles HTTP Range, so seeking works. */
     public function stream(Request $request, Movie $movie)
     {
-        $this->authorizeOwner($request, $movie);
+        $this->authorizeViewer($request, $movie);
 
-        return response()->file($this->videoPath($movie), [
-            'Cache-Control' => 'private, no-store',
-        ]);
+        return $this->streamFile($movie->video_path);
     }
 
     public function download(Request $request, Movie $movie)
     {
-        $this->authorizeOwner($request, $movie);
+        $this->authorizeViewer($request, $movie);
 
-        $ext = pathinfo($movie->video_path, PATHINFO_EXTENSION);
-
-        return response()->download($this->videoPath($movie), Str::slug($movie->title).'.'.$ext);
+        return $this->downloadFile($movie->video_path, Str::slug($movie->title));
     }
 
-    private function authorizeOwner(Request $request, Movie $movie): void
+    public function streamEpisode(Request $request, Movie $movie, Episode $episode)
+    {
+        $this->authorizeViewer($request, $movie);
+
+        return $this->streamFile($episode->video_path);
+    }
+
+    public function downloadEpisode(Request $request, Movie $movie, Episode $episode)
+    {
+        $this->authorizeViewer($request, $movie);
+
+        return $this->downloadFile($episode->video_path, Str::slug("{$movie->title} s{$episode->season}e{$episode->number}"));
+    }
+
+    private function authorizeViewer(Request $request, Movie $movie): void
     {
         abort_unless($request->user()->canWatch($movie), 403);
     }
 
-    private function videoPath(Movie $movie): string
+    private function streamFile(?string $path)
+    {
+        return response()->file($this->localPath($path), ['Cache-Control' => 'private, no-store']);
+    }
+
+    private function downloadFile(?string $path, string $name)
+    {
+        return response()->download($this->localPath($path), $name.'.'.pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    private function localPath(?string $path): string
     {
         $disk = Storage::disk('local'); // private: storage/app/private
-        abort_unless($movie->video_path && $disk->exists($movie->video_path), 404, 'Video file not available yet.');
+        abort_unless($path && $disk->exists($path), 404, 'Video file not available yet.');
 
-        return $disk->path($movie->video_path);
+        return $disk->path($path);
     }
 }

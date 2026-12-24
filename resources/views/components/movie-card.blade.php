@@ -1,7 +1,11 @@
 @props(['movie'])
 <a href="{{ route('movies.show', $movie) }}" class="group block">
     <x-poster :movie="$movie" class="ring-1 ring-white/[0.06]">
-        <span class="absolute top-2 right-2 rounded bg-brand-gradient px-1.5 py-0.5 text-[10px] font-extrabold text-secondary">HD</span>
+        @if($movie->isSeries())
+            <span class="absolute top-2 right-2 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-500 uppercase">Series</span>
+        @else
+            <span class="absolute top-2 right-2 rounded bg-brand-gradient px-1.5 py-0.5 text-[10px] font-extrabold text-secondary">HD</span>
+        @endif
         <div class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink-950/60 opacity-0 transition duration-300 group-hover:opacity-100">
             <span class="grid size-12 translate-y-2 place-items-center rounded-full bg-brand-gradient text-secondary shadow-xl transition duration-300 group-hover:translate-y-0">
                 <svg class="ml-0.5 size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>

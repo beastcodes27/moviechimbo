@@ -9,12 +9,13 @@
 <div class="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-extrabold tracking-tight">{{ $current?->name ?? (request('q') ? 'Search results' : 'Movies') }}</h1>
+            <h1 class="text-3xl font-extrabold tracking-tight">{{ $current?->name ?? (request('q') ? 'Search results' : (request('type') === 'series' ? 'Series' : (request('type') === 'movie' ? 'Movies' : 'Movies & Series'))) }}</h1>
             <p class="mt-1 text-sm text-zinc-500">{{ $movies->total() }} {{ Str::plural('title', $movies->total()) }}@if(request('q')) for “{{ request('q') }}”@endif</p>
         </div>
         <form class="flex gap-2">
             @if(request('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
             @if(request('genre'))<input type="hidden" name="genre" value="{{ request('genre') }}">@endif
+            @if(request('type'))<input type="hidden" name="type" value="{{ request('type') }}">@endif
             <select name="sort" class="input w-48 rounded-full" onchange="this.form.submit()" aria-label="Sort">
                 @foreach($sorts as $value => $label)
                     <option value="{{ $value }}" @selected(request('sort', '') === $value)>{{ $label }}</option>
@@ -24,7 +25,14 @@
         </form>
     </div>
 
-    <div class="scrollbar-none -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:-mx-8 sm:px-8">
+    <div class="mt-6 inline-flex rounded-full bg-white/[0.06] p-1 text-sm font-semibold">
+        @foreach(['' => 'All', 'movie' => 'Movies', 'series' => 'Series'] as $value => $label)
+            <a href="{{ route('movies.index', array_filter(array_merge(request()->except('page', 'type'), ['type' => $value]))) }}"
+               class="rounded-full px-4 py-1.5 transition {{ request('type', '') === $value ? 'bg-white/10 text-white' : 'text-zinc-400 hover:text-white' }}">{{ $label }}</a>
+        @endforeach
+    </div>
+
+    <div class="scrollbar-none -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:-mx-8 sm:px-8">
         <a href="{{ route('movies.index', request()->except('genre', 'page')) }}"
            class="shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition {{ ! $current ? 'bg-secondary text-brand-500' : 'bg-white/[0.06] text-zinc-300 hover:text-white' }}">All</a>
         @foreach($genres as $genre)
