@@ -235,6 +235,67 @@ class StoreTest extends TestCase
         $this->get(route('library.download', $movie))->assertOk();
     }
 
+    public function test_admin_can_create_a_series_and_add_episodes(): void
+    {
+        Storage::fake('local');
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->post(route('admin.movies.store'), [
+            'type' => 'series', 'title' => 'Kariakoo Nights', 'synopsis' => 'Market drama.',
+            'release_year' => 2025, 'duration_minutes' => 45, 'age_rating' => 'PG', 'price' => '4500', 'is_published' => '1',
+        ])->assertRedirect();
+        $series = Movie::where('title', 'Kariakoo Nights')->firstOrFail();
+        $this->assertTrue($series->isSeries());
+
+        // One episode from an upload…
+        $this->post(route('admin.movies.episodes.store', $series), [
+            'season' => 1, 'number' => 1, 'title' => 'Opening Bell',
+            'video' => UploadedFile::fake()->create('ep1.mp4', 100, 'video/mp4'),
+        ])->assertSessionHasNoErrors();
+        // …then many from links, numbered after it.
+        $this->post(route('admin.movies.episodes.bulk', $series), [
+            'season' => 1, 'links' => "https://youtu.be/dQw4w9WgXcQ\nhttps://vimeo.com/76979871",
+        ])->assertSessionHasNoErrors();
+
+        $episodes = $series->episodes()->get();
+        $this->assertSame([1, 2, 3], $episodes->pluck('number')->all());
+        Storage::disk('local')->assertExists($episodes[0]->video_path);
+        $this->assertSame('https://vimeo.com/76979871', $episodes[2]->video_url);
+
+        // Duplicate numbers and unplayable links are rejected.
+        $this->post(route('admin.movies.episodes.store', $series), ['season' => 1, 'number' => 2, 'video_source' => 'link', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ'])
+            ->assertSessionHasErrors('number');
+        $this->post(route('admin.movies.episodes.bulk', $series), ['season' => 2, 'links' => 'https://example.com/nope'])
+            ->assertSessionHasErrors('links');
+        $this->assertSame(3, $series->episodes()->count());
+    }
+
+    public function test_buying_a_series_unlocks_every_episode(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('episodes/e1.mp4', 'bytes');
+        $series = Movie::factory()->series()->create();
+        $ep1 = $series->episodes()->create(['season' => 1, 'number' => 1, 'title' => 'Pilot Night', 'video_path' => 'episodes/e1.mp4']);
+        $ep2 = $series->episodes()->create(['season' => 1, 'number' => 2, 'title' => 'Second Wind', 'video_url' => 'https://youtu.be/dQw4w9WgXcQ']);
+        $other = Movie::factory()->series()->create();
+        $foreign = $other->episodes()->create(['season' => 1, 'number' => 1, 'video_path' => 'episodes/e1.mp4']);
+
+        $this->get(route('movies.show', $series))->assertSee('Pilot Night')->assertSee('2 episodes');
+        $this->get('/movies?type=series')->assertSee($series->title);
+        $this->get('/movies?type=movie')->assertDontSee($series->title);
+
+        $buyer = User::factory()->create();
+        $this->actingAs($buyer)->get(route('library.episodes.stream', [$series, $ep1]))->assertForbidden();
+
+        $buyer->library()->attach($series);
+        $this->get(route('library.watch', $series))->assertOk()->assertSee('Pilot Night')->assertSee('Next: S1 · E2');
+        $this->get(route('library.watch', [$series, 'episode' => $ep2->id]))->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
+        $this->get(route('library.episodes.stream', [$series, $ep1]))->assertOk();
+        $this->get(route('library.episodes.download', [$series, $ep1]))->assertDownload();
+        // An episode can't be reached through a series the buyer owns.
+        $this->get(route('library.episodes.stream', [$series, $foreign]))->assertNotFound();
+    }
+
     public function test_deleting_a_purchased_movie_unpublishes_instead(): void
     {
         $movie = Movie::factory()->create();
