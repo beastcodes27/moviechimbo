@@ -170,6 +170,71 @@ class StoreTest extends TestCase
         Storage::disk('local')->assertExists($movie->video_path);
     }
 
+    public function test_admin_can_upload_and_remove_a_trailer(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->admin()->create();
+        $movie = Movie::factory()->create(['trailer_url' => null]);
+        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['price' => '3500', 'is_published' => '1'];
+
+        $this->get(route('movies.show', $movie))->assertDontSee('id="trailer"', false);
+
+        $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + [
+            'trailer' => UploadedFile::fake()->create('trailer.mp4', 100, 'video/mp4'),
+        ])->assertRedirect(route('admin.movies.index'));
+
+        $path = $movie->fresh()->trailer_path;
+        Storage::disk('public')->assertExists($path);
+        $this->get(route('movies.show', $movie))->assertSee('id="trailer"', false)->assertSee($path);
+
+        $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + ['remove_trailer' => '1']);
+
+        $this->assertNull($movie->fresh()->trailer_path);
+        Storage::disk('public')->assertMissing($path);
+    }
+
+    public function test_admin_can_use_video_links_instead_of_uploads(): void
+    {
+        Storage::fake('public');
+        Storage::fake('local');
+        Storage::disk('local')->put('videos/old.mp4', 'bytes');
+        $admin = User::factory()->admin()->create();
+        $movie = Movie::factory()->create(['video_path' => 'videos/old.mp4']);
+        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['price' => '3500', 'is_published' => '1'];
+
+        $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + [
+            'trailer_source' => 'link', 'trailer_url' => 'https://vimeo.com/76979871',
+            'video_source' => 'link', 'video_url' => 'https://cdn.example.com/films/full.mp4',
+        ])->assertRedirect(route('admin.movies.index'));
+
+        $movie->refresh();
+        $this->assertNull($movie->video_path);
+        Storage::disk('local')->assertMissing('videos/old.mp4');
+        $this->get(route('movies.show', $movie))->assertSee('https://player.vimeo.com/video/76979871', false);
+
+        $buyer = User::factory()->create();
+        $buyer->library()->attach($movie);
+        $this->actingAs($buyer)->get(route('library.watch', $movie))->assertSee('https://cdn.example.com/films/full.mp4', false);
+
+        // A link we can't play is rejected.
+        $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + [
+            'video_source' => 'link', 'video_url' => 'https://example.com/some-page',
+        ])->assertSessionHasErrors('video_url');
+    }
+
+    public function test_admin_can_watch_every_movie_without_buying(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('videos/film.mp4', 'fake-video-bytes');
+        $movie = Movie::factory()->create(['video_path' => 'videos/film.mp4', 'is_published' => false]);
+
+        $this->actingAs(User::factory()->admin()->create());
+        $this->get(route('library.index'))->assertSee($movie->title);
+        $this->get(route('movies.show', $movie))->assertSee('Admin access');
+        $this->get(route('library.stream', $movie))->assertOk();
+        $this->get(route('library.download', $movie))->assertOk();
+    }
+
     public function test_deleting_a_purchased_movie_unpublishes_instead(): void
     {
         $movie = Movie::factory()->create();
