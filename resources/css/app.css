@@ -42,8 +42,9 @@
 @utility btn-danger {
     @apply btn bg-red-500/10 text-red-300 ring-1 ring-red-500/30 hover:bg-red-500/20;
 }
+/* text-base on phones: iOS Safari zooms into inputs smaller than 16px */
 @utility input {
-    @apply block w-full rounded-lg border-0 bg-ink-900 px-3 py-2.5 text-sm text-zinc-100 ring-1 ring-white/10 placeholder:text-zinc-500 focus:ring-2 focus:ring-brand-400 focus:outline-none;
+    @apply block w-full rounded-lg border-0 bg-ink-900 px-3 py-2.5 text-base sm:text-sm text-zinc-100 ring-1 ring-white/10 placeholder:text-zinc-500 focus:ring-2 focus:ring-brand-400 focus:outline-none;
 }
 @utility label {
     @apply mb-1.5 block text-sm font-medium text-zinc-300;
@@ -85,12 +86,12 @@
 /* Ticket-stub button: main part + stub split by a perforated edge with notches */
 .ticket { @apply flex items-stretch text-secondary transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300; filter: drop-shadow(0 10px 20px rgb(143 0 26 / .35)); }
 .ticket-main, .ticket-stub { @apply bg-brand-gradient; }
-.ticket-main { @apply rounded-l-md py-3 pr-6 pl-5 text-left; mask: radial-gradient(circle 8px at 100% 0, #0000 98%, #000) top, radial-gradient(circle 8px at 100% 100%, #0000 98%, #000) bottom; mask-size: 100% 51%; mask-repeat: no-repeat; }
+.ticket-main { @apply flex-1 rounded-l-md py-3 pr-6 pl-5 text-left; mask: radial-gradient(circle 8px at 100% 0, #0000 98%, #000) top, radial-gradient(circle 8px at 100% 100%, #0000 98%, #000) bottom; mask-size: 100% 51%; mask-repeat: no-repeat; }
 .ticket-stub { @apply grid place-items-center rounded-r-md border-l-2 border-dashed border-secondary/40 px-5; mask: radial-gradient(circle 8px at 0 0, #0000 98%, #000) top, radial-gradient(circle 8px at 0 100%, #0000 98%, #000) bottom; mask-size: 100% 51%; mask-repeat: no-repeat; }
 .ticket:hover .ticket-main, .ticket:hover .ticket-stub { filter: brightness(1.2); }
 
 /* Programme list under the hero; the bar fills while a slide is showing */
-.programme-item { @apply relative block w-full px-4 py-4 text-left text-zinc-500 transition hover:text-zinc-200; }
+.programme-item { @apply relative block w-full snap-start px-4 py-3 text-left sm:py-4 text-zinc-500 transition hover:text-zinc-200; }
 .programme-item.is-active { @apply text-white; }
 .programme-bar { @apply absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-brand-300; }
 .programme-item.is-active .programme-bar { animation: programme 6s linear forwards; }
@@ -103,7 +104,7 @@
 @keyframes marquee { to { transform: translateX(-50%); } }
 
 /* Genre wall: outlined type that fills on hover */
-.genre-word { @apply font-display text-5xl leading-tight tracking-wide uppercase transition sm:text-7xl; color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / .35); }
+.genre-word { @apply font-display text-[2.6rem] leading-tight tracking-wide uppercase transition sm:text-7xl; color: transparent; -webkit-text-stroke: 1px rgb(255 255 255 / .35); }
 .genre-word:hover { color: var(--color-brand-400); -webkit-text-stroke-color: var(--color-brand-400); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -112,3 +113,12 @@
     [data-slide] .slide-title, [data-slide] .slide-poster { transition: none; }
 }
 body.drawer-open { overflow: hidden; }
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Phone tab bar + the sticky buy bar that sits above it */
+.tabbar { padding-bottom: env(safe-area-inset-bottom); }
+.tab { @apply relative flex flex-1 flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] font-semibold tracking-wide text-zinc-500 transition active:scale-95; }
+.tab.is-active { @apply text-secondary; }
+.tab.is-active::before { content: ''; @apply absolute top-0 h-0.5 w-8 rounded-full bg-brand-300; }
+.buybar { bottom: calc(3.5rem + env(safe-area-inset-bottom)); transform: translateY(150%); transition: transform .3s ease; }
+.buybar.is-visible { transform: none; }

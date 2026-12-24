@@ -43,7 +43,7 @@
                     @endif
                 </div>
             </div>
-            <p class="mt-4 max-w-3xl text-zinc-300">{{ $movie->synopsis }}</p>
+            <p class="mt-4 max-w-3xl text-sm text-zinc-300 sm:text-base {{ $movie->isSeries() ? 'line-clamp-3 lg:line-clamp-none' : '' }}">{{ $movie->synopsis }}</p>
         </div>
 
         @if($movie->isSeries() && $seasons->isNotEmpty())

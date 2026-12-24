@@ -8,8 +8,8 @@
     @if($orders->isEmpty())
         <div class="card mt-8 p-12 text-center text-zinc-400">No orders yet.</div>
     @else
-        <div class="card mt-8 overflow-hidden">
-            <table class="w-full text-sm">
+        <div class="card mt-8 overflow-x-auto">
+            <table class="w-full min-w-[560px] text-sm [&_td]:whitespace-nowrap">
                 <thead class="bg-white/5 text-left text-zinc-400">
                     <tr><th class="px-4 py-3">Reference</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Items</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Total</th></tr>
                 </thead>

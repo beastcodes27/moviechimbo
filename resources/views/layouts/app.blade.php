@@ -2,7 +2,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-ink-950">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>@hasSection('title')@yield('title') · @endif{{ config('shop.name') }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     <link rel="icon" type="image/png" href="{{ asset('images/icon-512.png') }}">
@@ -12,7 +12,7 @@
     <link href="https://fonts.bunny.net/css?family=anton:400|space-mono:400,700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="flex min-h-full flex-col bg-ink-950 font-sans text-zinc-100 antialiased">
+<body class="flex min-h-full flex-col bg-ink-950 pb-[calc(3.5rem+env(safe-area-inset-bottom))] font-sans text-zinc-100 antialiased md:pb-0">
     @php
         $nav = [
             ['Home', route('home'), request()->routeIs('home')],
@@ -56,7 +56,7 @@
                     </a>
                 @endauth
 
-                <a href="{{ route('cart.index') }}" class="relative rounded-lg p-2 text-zinc-300 hover:text-white" aria-label="Cart">
+                <a href="{{ route('cart.index') }}" class="relative hidden rounded-lg p-2 text-zinc-300 hover:text-white md:block" aria-label="Cart">
                     <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
                     @if($cartCount)
                         <span class="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-brand-gradient text-[11px] font-bold text-secondary">{{ $cartCount }}</span>
@@ -87,7 +87,7 @@
                         </div>
                     </details>
                 @else
-                    <a href="{{ route('login') }}" class="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/15">Sign in</a>
+                    <a href="{{ route('login') }}" class="hidden rounded-full bg-white/10 px-4 py-2 text-sm font-semibold whitespace-nowrap hover:bg-white/15 md:block">Sign in</a>
                 @endauth
             </div>
         </div>
@@ -131,7 +131,7 @@
         </div>
     @endif
 
-    <main class="flex-1">
+    <main class="flex-1 overflow-x-clip">
         @yield('content')
     </main>
 
@@ -171,5 +171,30 @@
         </div>
         <div class="border-t border-white/[0.06] py-5 text-center text-xs text-zinc-600">© {{ date('Y') }} {{ config('shop.name') }} · Prices in {{ config('shop.currency') }}</div>
     </footer>
+
+    {{-- Phone tab bar --}}
+    @php
+        $viewingSeries = request('type') === 'series' || request()->route('movie')?->isSeries();
+        $tabs = [
+            ['Home', route('home'), request()->routeIs('home'), '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
+            ['Movies', route('movies.index', ['type' => 'movie']), request()->routeIs('movies.*') && ! $viewingSeries, '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'],
+            ['Series', route('movies.index', ['type' => 'series']), request()->routeIs('movies.*') && $viewingSeries, '<rect x="3" y="7" width="18" height="13" rx="2"/><path stroke-linecap="round" d="m8 3 4 4 4-4"/>'],
+            auth()->check()
+                ? ['Library', route('library.index'), request()->routeIs('library.*'), '<path stroke-linecap="round" d="M5 4v16M10 4v16"/><path stroke-linejoin="round" d="m14 5 4-1 3 15-4 1z"/>']
+                : ['Sign in', route('login'), request()->routeIs('login', 'register'), '<circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/>'],
+            ['Cart', route('cart.index'), request()->routeIs('cart.*', 'checkout.*'), '<path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/>'],
+        ];
+    @endphp
+    <nav class="tabbar fixed inset-x-0 bottom-0 z-40 flex border-t border-white/[0.08] bg-ink-950/95 backdrop-blur-md md:hidden" aria-label="Main">
+        @foreach($tabs as [$label, $href, $active, $icon])
+            <a href="{{ $href }}" class="tab {{ $active ? 'is-active' : '' }}" @if($active) aria-current="page" @endif>
+                <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">{!! $icon !!}</svg>
+                {{ $label }}
+                @if($label === 'Cart' && $cartCount)
+                    <span class="absolute top-1 left-1/2 ml-1.5 grid min-w-4 place-items-center rounded-full bg-brand-gradient px-1 text-[10px] leading-4 font-bold text-secondary">{{ $cartCount }}</span>
+                @endif
+            </a>
+        @endforeach
+    </nav>
 </body>
 </html>

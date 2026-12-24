@@ -13,11 +13,11 @@
     @else
         <div class="card mt-8 divide-y divide-white/5">
             @foreach($movies as $movie)
-                <div class="flex items-center gap-4 p-4">
+                <div class="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
                     <x-poster :movie="$movie" class="w-14 shrink-0 rounded-md [&_span]:hidden" />
                     <div class="min-w-0 flex-1">
                         <a href="{{ route('movies.show', $movie) }}" class="font-semibold hover:text-brand-300">{{ $movie->title }}</a>
-                        <p class="text-sm text-zinc-400">{{ $movie->release_year }} · {{ $movie->runtime }}</p>
+                        <p class="text-sm text-zinc-400">{{ $movie->release_year }} · {{ $movie->length_label }}</p>
                     </div>
                     <span class="font-semibold">{{ $movie->price }}</span>
                     <form method="POST" action="{{ route('cart.destroy', $movie) }}">
@@ -28,11 +28,11 @@
             @endforeach
         </div>
 
-        <div class="mt-6 flex flex-col items-end gap-4">
-            <div class="text-lg">Total: <span class="font-bold">{{ \App\Support\Money::format($totalCents) }}</span></div>
-            <div class="flex gap-3">
+        <div class="mt-6 flex flex-col items-stretch gap-4 sm:items-end">
+            <div class="text-right text-lg">Total: <span class="font-bold">{{ \App\Support\Money::format($totalCents) }}</span></div>
+            <div class="flex flex-col-reverse gap-3 sm:flex-row">
                 <a href="{{ route('movies.index') }}" class="btn-ghost">Keep shopping</a>
-                <a href="{{ route('checkout.create') }}" class="btn-primary px-6">Checkout →</a>
+                <a href="{{ route('checkout.create') }}" class="btn-primary px-6 py-3 sm:py-2.5">Checkout →</a>
             </div>
             @guest<p class="text-sm text-zinc-500">You'll be asked to log in or create an account.</p>@endguest
         </div>

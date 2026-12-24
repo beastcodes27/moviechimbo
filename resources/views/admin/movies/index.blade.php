@@ -4,15 +4,15 @@
 @section('admin')
     <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-2xl font-bold">Movies</h1>
-        <div class="flex gap-3">
-            <form><input type="search" name="q" value="{{ request('q') }}" placeholder="Search titles…" class="input py-2"></form>
-            <a href="{{ route('admin.movies.create') }}" class="btn-primary">+ Add movie</a>
-            <a href="{{ route('admin.movies.create', ['type' => 'series']) }}" class="btn-ghost">+ Add series</a>
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto sm:gap-3">
+            <form class="w-full sm:w-auto"><input type="search" name="q" value="{{ request('q') }}" placeholder="Search titles…" class="input py-2"></form>
+            <a href="{{ route('admin.movies.create') }}" class="btn-primary flex-1 whitespace-nowrap sm:flex-none">+ Add movie</a>
+            <a href="{{ route('admin.movies.create', ['type' => 'series']) }}" class="btn-ghost flex-1 whitespace-nowrap sm:flex-none">+ Add series</a>
         </div>
     </div>
 
     <div class="card mt-6 overflow-x-auto">
-        <table class="w-full text-sm">
+        <table class="w-full min-w-[640px] text-sm [&_td]:whitespace-nowrap">
             <thead class="bg-white/5 text-left text-zinc-400">
                 <tr><th class="px-4 py-3">Title</th><th class="px-4 py-3">Price</th><th class="px-4 py-3">Sales</th><th class="px-4 py-3">Video</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"></th></tr>
             </thead>

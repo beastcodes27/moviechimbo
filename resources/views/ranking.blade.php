@@ -14,12 +14,12 @@
     @if($movies->isEmpty())
         <div class="card mt-8 p-12 text-center text-zinc-500">Nothing ranked yet.</div>
     @else
-        <ol class="mt-8 grid gap-3 lg:grid-cols-2">
+        <ol class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 lg:grid-cols-2">
             @foreach($movies as $i => $movie)
                 <li>
-                    <a href="{{ route('movies.show', $movie) }}" class="group card flex items-center gap-4 p-3 pr-5 transition hover:bg-ink-800">
-                        <span class="w-10 shrink-0 text-center text-3xl font-black italic {{ $i < 3 ? 'text-brand-gradient' : 'text-zinc-700' }}">{{ $i + 1 }}</span>
-                        <x-poster :movie="$movie" class="w-16 shrink-0 rounded-md [&_span]:hidden" />
+                    <a href="{{ route('movies.show', $movie) }}" class="group card flex items-center gap-3 p-3 transition hover:bg-ink-800 sm:gap-4 sm:pr-5">
+                        <span class="w-7 shrink-0 text-center text-2xl font-black italic sm:w-10 sm:text-3xl {{ $i < 3 ? 'text-brand-gradient' : 'text-zinc-700' }}">{{ $i + 1 }}</span>
+                        <x-poster :movie="$movie" class="w-12 shrink-0 rounded-md sm:w-16 [&_span]:hidden" />
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate font-bold group-hover:text-brand-300">{{ $movie->title }}</h2>
                             <p class="truncate text-xs text-zinc-500">{{ $movie->meta_line }} · {{ $movie->length_label }}</p>
@@ -29,7 +29,7 @@
                             </p>
                         </div>
                         @if($movie->rating)
-                            <span class="shrink-0 text-lg font-extrabold text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
+                            <span class="shrink-0 text-base font-extrabold text-secondary sm:text-lg">★ {{ number_format((float) $movie->rating, 1) }}</span>
                         @endif
                     </a>
                 </li>

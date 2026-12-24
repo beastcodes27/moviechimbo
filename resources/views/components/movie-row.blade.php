@@ -1,6 +1,6 @@
 @props(['title', 'movies', 'href' => null, 'tabs' => null, 'reel' => null])
 @if($movies->isNotEmpty())
-<section class="mx-auto mt-20 max-w-[1440px] px-4 sm:px-8" data-row @if($tabs) data-tabs @endif>
+<section class="mx-auto mt-14 max-w-[1440px] sm:mt-20 px-4 sm:px-8" data-row @if($tabs) data-tabs @endif>
     <x-section-heading :title="$title" :reel="$reel" :href="$href">
         <div class="mb-1 hidden gap-1 sm:flex">
             <button type="button" data-row-prev class="border border-white/15 p-1.5 text-zinc-300 hover:border-brand-400 hover:text-white" aria-label="Scroll left">

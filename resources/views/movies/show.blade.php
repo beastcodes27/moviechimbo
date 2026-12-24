@@ -10,14 +10,14 @@
          style="background: radial-gradient(ellipse at 70% 0%, hsl({{ $movie->poster_hue }} 65% 26% / .85), transparent 65%);"></div>
     <div class="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-ink-950 to-transparent"></div>
 
-    <div class="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-8 md:grid-cols-[300px_1fr] md:py-16">
-        <x-poster :movie="$movie" class="w-56 shadow-2xl shadow-black/60 ring-1 ring-white/10 md:w-full" />
+    <div class="mx-auto grid max-w-[1440px] gap-6 px-4 py-6 sm:gap-10 sm:px-8 sm:py-12 md:grid-cols-[300px_1fr] md:py-16">
+        <x-poster :movie="$movie" class="w-40 shadow-2xl shadow-black/60 ring-1 ring-white/10 sm:w-56 md:w-full" />
 
         <div>
             @unless($movie->is_published)
                 <span class="badge mb-3 bg-yellow-500/10 text-yellow-300 ring-yellow-500/30">Unpublished: visible to admins only</span>
             @endunless
-            <h1 class="text-4xl font-extrabold tracking-tight sm:text-6xl">{{ $movie->title }}</h1>
+            <h1 class="text-3xl font-extrabold tracking-tight break-words sm:text-6xl">{{ $movie->title }}</h1>
             @if($movie->tagline)<p class="mt-2 text-lg text-zinc-400 italic">{{ $movie->tagline }}</p>@endif
 
             <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
@@ -40,7 +40,7 @@
                 @endforeach
             </div>
 
-            <div class="mt-8 flex flex-wrap items-center gap-3">
+            <div class="mt-6 flex flex-wrap items-center gap-3 sm:mt-8" data-buy-anchor>
                 @if($owned)
                     <a href="{{ route('library.watch', $movie) }}" class="btn-primary rounded-full px-7 py-3">
                         <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Watch now
@@ -121,4 +121,24 @@
 @endif
 
 <x-movie-row title="You May Also Like" :movies="$related" />
+
+{{-- Phones: keep the buy button in reach once the main one scrolls away --}}
+@unless($owned)
+    <div data-buybar class="buybar fixed inset-x-0 z-30 border-t border-white/[0.08] bg-ink-900/95 px-4 py-2.5 backdrop-blur-md md:hidden">
+        <div class="flex items-center gap-3">
+            <div class="min-w-0 flex-1">
+                <div class="truncate text-sm font-semibold">{{ $movie->title }}</div>
+                <div class="text-xs text-zinc-400">{{ $movie->price }}{{ $movie->isSeries() ? ' · all episodes' : '' }}</div>
+            </div>
+            @if($inCart)
+                <a href="{{ route('cart.index') }}" class="btn-primary rounded-full px-5">Checkout →</a>
+            @else
+                <form method="POST" action="{{ route('cart.store', $movie) }}">
+                    @csrf
+                    <button class="btn-primary rounded-full px-5">Buy</button>
+                </form>
+            @endif
+        </div>
+    </div>
+@endunless
 @endsection

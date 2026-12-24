@@ -57,10 +57,33 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
             }
         });
     };
+    const programme = slider.querySelector('[data-programme]');
+    const reveal = () => {
+        const dot = dots[index];
+        if (!programme || !dot) return;
+        const item = dot.parentElement;
+        if (item.offsetLeft < programme.scrollLeft || item.offsetLeft + item.offsetWidth > programme.scrollLeft + programme.clientWidth) {
+            programme.scrollTo({ left: item.offsetLeft, behavior: 'smooth' });
+        }
+    };
     const play = () => {
         clearInterval(timer);
-        timer = setInterval(() => show(index + 1), 6000);
+        timer = setInterval(() => { show(index + 1); reveal(); }, 6000);
     };
+
+    // Swipe left/right on touch screens
+    let touchX = null;
+    slider.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+    slider.addEventListener('touchend', (e) => {
+        if (touchX === null) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        touchX = null;
+        if (Math.abs(dx) > 50 && !e.target.closest('[data-programme]')) {
+            show(index + (dx < 0 ? 1 : -1));
+            reveal();
+            play();
+        }
+    }, { passive: true });
 
     slider.querySelector('[data-slider-prev]')?.addEventListener('click', () => { show(index - 1); play(); });
     slider.querySelector('[data-slider-next]')?.addEventListener('click', () => { show(index + 1); play(); });
@@ -71,6 +94,33 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
     show(0);
     play();
 });
+
+// Phones: show the sticky buy bar only once the page's own buy button is off screen
+const buybar = document.querySelector('[data-buybar]');
+const buyAnchor = document.querySelector('[data-buy-anchor]');
+if (buybar && buyAnchor && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) =>
+        buybar.classList.toggle('is-visible', !entry.isIntersecting && entry.boundingClientRect.top < 0),
+    ).observe(buyAnchor);
+}
+
+// Order page: while a payment is pending, check every 4s and reload once it's settled
+const poll = document.querySelector('[data-payment-poll]');
+if (poll) {
+    let tries = 0;
+    const check = async () => {
+        tries += 1;
+        try {
+            const res = await fetch(poll.dataset.paymentPoll, { headers: { Accept: 'application/json' } });
+            const { status } = await res.json();
+            if (status !== 'pending') return window.location.reload();
+        } catch {
+            // network blip: keep trying
+        }
+        if (tries < 75) setTimeout(check, 4000); // ~5 minutes
+    };
+    setTimeout(check, 4000);
+}
 
 // Genre tabs that filter the cards inside a section without reloading
 document.querySelectorAll('[data-tabs]').forEach((section) => {

@@ -1,5 +1,5 @@
 @props(['title', 'reel' => null, 'href' => null])
-<div {{ $attributes->merge(['class' => 'mb-6 flex items-end gap-4']) }}>
+<div {{ $attributes->merge(['class' => 'mb-5 flex items-end gap-3 sm:mb-6 sm:gap-4']) }}>
     <div>
         @if($reel)
             <div class="font-ticket text-[10px] tracking-[0.3em] text-brand-300 uppercase">Reel {{ $reel }}</div>
