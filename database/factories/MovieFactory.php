@@ -27,6 +27,11 @@ class MovieFactory extends Factory
         ];
     }
 
+    public function series(): static
+    {
+        return $this->state(['type' => 'series', 'duration_minutes' => 45]);
+    }
+
     public function unpublished(): static
     {
         return $this->state(['is_published' => false]);

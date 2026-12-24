@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'title', 'tagline', 'synopsis', 'release_year', 'duration_minutes', 'age_rating', 'rating', 'country',
+    'type', 'title', 'tagline', 'synopsis', 'release_year', 'duration_minutes', 'age_rating', 'rating', 'country',
     'director', 'cast', 'price_cents', 'poster_path', 'trailer_url', 'trailer_path', 'video_path', 'video_url',
     'is_published', 'is_featured',
 ])]
@@ -51,6 +52,32 @@ class Movie extends Model
     public function genres(): BelongsToMany
     {
         return $this->belongsToMany(Genre::class);
+    }
+
+    public function episodes(): HasMany
+    {
+        return $this->hasMany(Episode::class)->orderBy('season')->orderBy('number');
+    }
+
+    public function isSeries(): bool
+    {
+        return $this->type === 'series';
+    }
+
+    public function scopeOfType(Builder $query, ?string $type): void
+    {
+        $query->when(in_array($type, ['movie', 'series'], true), fn ($q) => $q->where('type', $type));
+    }
+
+    /** "1h 42m" for a movie, "8 episodes" for a series (uses episodes_count when loaded). */
+    public function getLengthLabelAttribute(): string
+    {
+        if (! $this->isSeries()) {
+            return $this->runtime;
+        }
+        $count = $this->episodes_count ?? $this->episodes()->count();
+
+        return $count.' '.Str::plural('episode', $count);
     }
 
     public function buyers(): BelongsToMany
@@ -123,6 +150,10 @@ class Movie extends Model
 
     public function getHasVideoAttribute(): bool
     {
+        if ($this->isSeries()) {
+            return ($this->episodes_count ?? $this->episodes()->count()) > 0;
+        }
+
         return $this->video_path || VideoSource::fromUrl($this->video_url);
     }
 }

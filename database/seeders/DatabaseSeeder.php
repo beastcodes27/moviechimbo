@@ -60,5 +60,37 @@ class DatabaseSeeder extends Seeder
             ]);
             $movie->genres()->sync(collect($movieGenres)->map(fn ($g) => $genres[$g]->id));
         }
+
+        // Fictional series. Episodes have no video yet: add links or uploads in Admin → Episodes.
+        $series = [
+            ['Kariakoo Nights', 'The market closes at dusk. The deals don\'t.', 2025, 4500, ['Drama', 'Thriller'], [6, 4]],
+            ['Safari Squad', 'Five rangers. One very big park.', 2024, 3000, ['Adventure', 'Comedy'], [8]],
+        ];
+        foreach ($series as [$title, $tagline, $year, $price, $seriesGenres, $seasons]) {
+            $show = Movie::firstOrCreate(['title' => $title], [
+                'type' => 'series',
+                'tagline' => $tagline,
+                'synopsis' => "{$tagline} ".fake()->paragraph(5),
+                'release_year' => $year,
+                'duration_minutes' => 45,
+                'age_rating' => 'PG-13',
+                'rating' => fake()->randomFloat(1, 6.5, 9.0),
+                'country' => 'TZ',
+                'director' => fake()->name(),
+                'cast' => implode(', ', [fake()->name(), fake()->name(), fake()->name()]),
+                'price_cents' => $price * 100,
+                'is_published' => true,
+                'is_featured' => false,
+            ]);
+            $show->genres()->sync(collect($seriesGenres)->map(fn ($g) => $genres[$g]->id));
+            foreach ($seasons as $i => $count) {
+                foreach (range(1, $count) as $n) {
+                    $show->episodes()->firstOrCreate(['season' => $i + 1, 'number' => $n], [
+                        'title' => ucwords(fake()->words(rand(2, 4), true)),
+                        'duration_minutes' => rand(38, 55),
+                    ]);
+                }
+            }
+        }
     }
 }
