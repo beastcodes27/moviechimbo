@@ -9,7 +9,7 @@ A Laravel 13 store for selling digital movies: customers browse, buy once, and s
 - **Library:** buyers stream (with seeking) or download; video files live on the private disk and are served only after an ownership check
 - **Orders:** history and receipts for customers
 - **Admin** (`/admin`): sales dashboard, movie CRUD with poster and video upload, genres, orders. Deleting a movie someone bought unpublishes it instead, so buyers keep access.
-- **Payments:** several gateways; an admin picks the active one under **Admin → Payments**. Ships with SonicPesa (mobile money USSD push + optional cards) and a demo gateway (no real charges; card numbers ending in `0002` are declined).
+- **Payments:** several gateways; an admin picks the active one under **Admin → Payments**. Ships with SonicPesa and FimiPay (mobile money USSD push + optional cards/bank) and a demo gateway (no real charges; card numbers ending in `0002` are declined).
 
 ## Setup
 
@@ -34,6 +34,7 @@ Run tests with `php artisan test`.
 | `SHOP_CURRENCY` | TZS | Currency for prices and orders |
 | `PAYMENT_GATEWAY` | demo | Gateway used until an admin activates one in Admin → Payments |
 | `SONICPESA_API_KEY` / `SONICPESA_API_SECRET` | – | Optional fallbacks; settings saved in Admin → Payments win |
+| `FIMIPAY_SECRET_KEY` / `FIMIPAY_WEBHOOK_SECRET` | – | Same, for FimiPay |
 
 For large video uploads, raise PHP's `upload_max_filesize` and `post_max_size`.
 
@@ -42,6 +43,8 @@ For large video uploads, raise PHP's `upload_max_filesize` and `post_max_size`.
 Admins enter each gateway's credentials (stored encrypted) and choose which one checkout uses under **Admin → Payments**.
 
 **SonicPesa:** enter the API key and secret from the SonicPesa dashboard (API Settings), then set the webhook URL shown on the admin page (`/payments/webhook/sonicpesa`) in the SonicPesa dashboard. Mobile money payments send a USSD prompt; the order page waits and updates itself (it also checks `order_status` directly, so a slow webhook doesn't leave customers stuck). Webhooks are verified with `X-SonicPesa-Signature` (HMAC-SHA256 of the body with the API secret), and amounts below the order total are refused.
+
+**FimiPay:** enter the secret key (`sk_test_…` simulates payments with no money moving; pick the simulated outcome on the same page, or use `sk_live_…` for real payments) and the webhook secret from Dashboard → Settings → Webhooks, where you also set the URL `/payments/webhook/fimipay`. Our order reference is sent as FimiPay's `order_id`. FimiPay can complete a payment after reporting it cancelled; such late payments are still delivered (by webhook, and the order page re-checks failed orders for 2 hours).
 
 ### Adding another provider
 

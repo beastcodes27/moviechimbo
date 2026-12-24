@@ -44,6 +44,37 @@ abstract class Gateway implements PaymentGateway
         return null;
     }
 
+    /**
+     * Payment methods offered at checkout (shown as a choice when there is more than one).
+     *
+     * @return array<string, array{0: string, 1: string}> value => [title, subtitle]
+     */
+    public function checkoutMethods(): array
+    {
+        return [];
+    }
+
+    /** Shown above the checkout form, e.g. "Test mode". */
+    public function checkoutNotice(): ?string
+    {
+        return null;
+    }
+
+    /** 0712 345 678 / +255712345678 / 712345678 -> 255712345678 */
+    public static function tanzanianPhone(string $phone): string
+    {
+        return '255'.substr(preg_replace('/\D/', '', $phone), -9);
+    }
+
+    /** Checkout rules for a Tanzanian mobile number plus one of checkoutMethods(). */
+    protected function phoneAndMethodRules(): array
+    {
+        return [
+            'phone' => ['required', 'string', 'regex:/^\s*(?:\+?255|0)?\s*[67](?:\s*\d){8}\s*$/'],
+            'method' => ['nullable', 'in:'.implode(',', array_keys($this->checkoutMethods()))],
+        ];
+    }
+
     public function checkoutRules(): array
     {
         return [];

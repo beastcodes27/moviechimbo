@@ -38,11 +38,13 @@ class OrderController extends Controller
 
     /**
      * Ask the order's gateway how a pending payment is going (at most every 5 seconds per order),
-     * so customers aren't stuck if a webhook is slow. Clears the cart once paid.
+     * so customers aren't stuck if a webhook is slow. Recently failed orders are re-checked too,
+     * because some providers (FimiPay) can still complete a cancelled payment. Clears the cart once paid.
      */
     private function refreshPending(Order $order, GatewayManager $gateways, Cart $cart): void
     {
-        if ($order->isPending() && $order->gateway_order_id && Cache::add("order-status:{$order->id}", true, 5)) {
+        $recentlyFailed = $order->status === Order::FAILED && $order->updated_at->gt(now()->subHours(2));
+        if (($order->isPending() || $recentlyFailed) && $order->gateway_order_id && Cache::add("order-status:{$order->id}", true, 5)) {
             try {
                 $result = $gateways->make($order->payment_gateway)->status($order);
             } catch (\InvalidArgumentException) {

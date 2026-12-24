@@ -14,5 +14,6 @@ return [
     'gateways' => [
         'demo' => App\Payments\DemoGateway::class,
         'sonicpesa' => App\Payments\SonicPesaGateway::class,
+        'fimipay' => App\Payments\FimiPayGateway::class,
     ],
 ];

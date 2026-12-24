@@ -52,23 +52,18 @@ class SonicPesaGateway extends Gateway
 
     public function checkoutView(): ?string
     {
-        return 'checkout.gateways.sonicpesa';
+        return 'checkout.gateways.mobile-money';
+    }
+
+    public function checkoutMethods(): array
+    {
+        return ['mobile_money' => ['Mobile money', 'M-Pesa · Tigo · Airtel · Halopesa']]
+            + ($this->cardEnabled() ? ['card' => ['Card', 'Visa · Mastercard']] : []);
     }
 
     public function checkoutRules(): array
     {
-        return [
-            'phone' => ['required', 'string', 'regex:/^\s*(?:\+?255|0)?\s*[67](?:\s*\d){8}\s*$/'],
-            'method' => ['nullable', 'in:mobile_money,card'],
-        ];
-    }
-
-    /** 0712 345 678 / +255712345678 / 712345678 -> 255712345678 */
-    public static function normalizePhone(string $phone): string
-    {
-        $digits = preg_replace('/\D/', '', $phone);
-
-        return '255'.substr($digits, -9);
+        return $this->phoneAndMethodRules();
     }
 
     public function charge(Order $order, Request $request): PaymentResult
@@ -79,7 +74,7 @@ class SonicPesaGateway extends Gateway
         $payload = [
             'buyer_email' => $user->email,
             'buyer_name' => $user->name,
-            'buyer_phone' => self::normalizePhone($request->input('phone')),
+            'buyer_phone' => self::tanzanianPhone($request->input('phone')),
             'amount' => $this->amount($order),
             'currency' => $order->currency,
         ];

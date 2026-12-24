@@ -26,7 +26,11 @@ class PaymentGatewayController extends Controller
         $fields = $driver->settingsFields();
 
         $request->validate(collect($fields)->mapWithKeys(fn ($f, $key) => [
-            "settings.{$key}" => $f['type'] === 'checkbox' ? ['nullable', 'boolean'] : ['nullable', 'string', 'max:500'],
+            "settings.{$key}" => match ($f['type']) {
+                'checkbox' => ['nullable', 'boolean'],
+                'select' => ['nullable', 'in:'.implode(',', array_keys($f['options'] ?? []))],
+                default => ['nullable', 'string', 'max:500'],
+            },
         ])->all());
 
         $config = PaymentGatewayConfig::firstOrNew(['key' => $gateway]);

@@ -41,4 +41,9 @@ return [
         'api_secret' => env('SONICPESA_API_SECRET'),
     ],
 
+    'fimipay' => [
+        'secret_key' => env('FIMIPAY_SECRET_KEY', env('FIMIPAY_API_KEY')),
+        'webhook_secret' => env('FIMIPAY_WEBHOOK_SECRET'),
+    ],
+
 ];

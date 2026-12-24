@@ -21,6 +21,9 @@
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-lg font-semibold">{{ $gateway->label() }}</h2>
+                            @if(method_exists($gateway, 'isTestMode') && $gateway->isTestMode())
+                                <span class="badge bg-amber-500/10 text-amber-300 ring-amber-500/30">Test key</span>
+                            @endif
                             @if($active)
                                 <span class="badge bg-emerald-500/10 text-emerald-300 ring-emerald-500/30">● Active: customers pay with this</span>
                             @elseif($gateway->isConfigured())
@@ -54,7 +57,13 @@
                                 @else
                                     <div>
                                         <label class="label" for="{{ $id }}">{{ $field['label'] }} @if($field['required'] ?? false)<span class="text-brand-300">*</span>@endif</label>
-                                        @if($field['type'] === 'secret')
+                                        @if($field['type'] === 'select')
+                                            <select id="{{ $id }}" name="settings[{{ $name }}]" class="input">
+                                                @foreach($field['options'] as $value => $text)
+                                                    <option value="{{ $value }}" @selected(($stored[$name] ?? array_key_first($field['options'])) === $value)>{{ $text }}</option>
+                                                @endforeach
+                                            </select>
+                                        @elseif($field['type'] === 'secret')
                                             <input id="{{ $id }}" type="password" name="settings[{{ $name }}]" autocomplete="new-password" class="input"
                                                    placeholder="{{ filled($stored[$name] ?? null) ? '•••••••• saved: leave blank to keep' : '' }}">
                                         @else

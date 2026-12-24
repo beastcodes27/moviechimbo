@@ -22,7 +22,7 @@ interface PaymentGateway
     /**
      * Settings the admin fills in.
      *
-     * @return array<string, array{label: string, type: 'text'|'secret'|'checkbox', help?: string, required?: bool}>
+     * @return array<string, array{label: string, type: 'text'|'secret'|'checkbox'|'select', options?: array<string, string>, help?: string, required?: bool}>
      */
     public function settingsFields(): array;
 
@@ -31,6 +31,12 @@ interface PaymentGateway
 
     /** Blade partial with the gateway's checkout inputs, or null for none. */
     public function checkoutView(): ?string;
+
+    /** @return array<string, array{0: string, 1: string}> payment methods offered at checkout */
+    public function checkoutMethods(): array;
+
+    /** Note shown above the checkout form (e.g. test mode), or null. */
+    public function checkoutNotice(): ?string;
 
     /** Validation rules for those checkout inputs. */
     public function checkoutRules(): array;
