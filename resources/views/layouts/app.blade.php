@@ -8,6 +8,8 @@
     <link rel="icon" type="image/png" href="{{ asset('images/icon-512.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
     <meta name="theme-color" content="#8f001a">
+    <link rel="preconnect" href="https://fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=anton:400|space-mono:400,700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="flex min-h-full flex-col bg-ink-950 font-sans text-zinc-100 antialiased">

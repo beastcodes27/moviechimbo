@@ -43,10 +43,11 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
         index = (i + slides.length) % slides.length;
         slides.forEach((s, n) => s.classList.toggle('is-active', n === index));
         dots.forEach((d, n) => {
-            d.classList.toggle('w-8', n === index);
-            d.classList.toggle('bg-secondary', n === index);
-            d.classList.toggle('w-2', n !== index);
-            d.classList.toggle('bg-white/30', n !== index);
+            d.classList.remove('is-active');
+            if (n === index) {
+                void d.offsetWidth; // restart the progress-bar animation
+                d.classList.add('is-active');
+            }
         });
     };
     const play = () => {
@@ -57,8 +58,9 @@ document.querySelectorAll('[data-slider]').forEach((slider) => {
     slider.querySelector('[data-slider-prev]')?.addEventListener('click', () => { show(index - 1); play(); });
     slider.querySelector('[data-slider-next]')?.addEventListener('click', () => { show(index + 1); play(); });
     dots.forEach((d, n) => d.addEventListener('click', () => { show(n); play(); }));
-    slider.addEventListener('mouseenter', () => clearInterval(timer));
-    slider.addEventListener('mouseleave', play);
+    // Pause on hover; the programme bar pauses with it, so restart the slide on leave.
+    slider.addEventListener('mouseenter', () => { clearInterval(timer); slider.classList.add('is-paused'); });
+    slider.addEventListener('mouseleave', () => { slider.classList.remove('is-paused'); show(index); play(); });
     show(0);
     play();
 });

@@ -2,91 +2,176 @@
 
 @section('content')
     @if($slides->isNotEmpty())
-        <section data-slider class="relative mx-auto max-w-[1440px] px-4 pt-4 sm:px-8">
-            <div class="relative h-[460px] overflow-hidden rounded-2xl ring-1 ring-white/[0.06] sm:h-[520px]">
-                @foreach($slides as $i => $movie)
-                    <article data-slide class="absolute inset-0 {{ $i === 0 ? 'is-active' : '' }}">
-                        {{-- Backdrop: blurred poster if there is one, otherwise the movie's colour gradient --}}
-                        @if($movie->poster_url)
-                            <img src="{{ $movie->poster_url }}" alt="" class="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-2xl">
-                        @endif
-                        <div class="absolute inset-0"
-                             style="background: radial-gradient(ellipse at 75% 35%, hsl({{ $movie->poster_hue }} 65% 30% / .9), transparent 60%), radial-gradient(ellipse at 15% 100%, hsl({{ ($movie->poster_hue + 50) % 360 }} 55% 18% / .9), transparent 55%), #0b0c10;"></div>
-                        <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/70 to-transparent"></div>
-                        <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-ink-950 to-transparent"></div>
+        {{-- Box office hero: one film at a time, chosen from a numbered programme list --}}
+        <section data-slider class="grain relative overflow-hidden border-b border-white/[0.06]">
+            <div class="relative mx-auto max-w-[1440px] px-4 sm:px-8">
+                <div class="relative min-h-[560px] sm:min-h-[600px]">
+                    @foreach($slides as $i => $movie)
+                        <article data-slide class="absolute inset-0 {{ $i === 0 ? 'is-active' : '' }}">
+                            {{-- Glow in the film's own colour --}}
+                            <div class="pointer-events-none absolute top-1/2 right-0 size-[620px] -translate-y-1/2 translate-x-1/4 rounded-full opacity-40 blur-3xl"
+                                 style="background: radial-gradient(circle, hsl({{ $movie->poster_hue }} 70% 35%), transparent 65%);"></div>
 
-                        <div class="relative flex h-full items-center gap-10 px-6 sm:px-12">
-                            <div class="max-w-xl">
-                                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                                    <span class="rounded bg-brand-gradient px-2 py-0.5 text-secondary">HD</span>
-                                    @if($movie->rating)
-                                        <span class="flex items-center gap-1 text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
-                                    @endif
-                                    <span class="text-zinc-300">{{ $movie->release_year }}</span>
-                                    <span class="text-zinc-600">|</span>
-                                    <span class="text-zinc-300">{{ $movie->runtime }}</span>
-                                    <span class="rounded border border-white/20 px-1.5 text-zinc-300">{{ $movie->age_rating }}</span>
+                            <div class="relative grid h-full items-center gap-10 py-12 lg:grid-cols-[1.25fr_1fr]">
+                                <div class="max-w-2xl">
+                                    <div class="flex items-center gap-3 font-ticket text-[11px] tracking-[0.25em] text-brand-300 uppercase">
+                                        <span class="h-px w-10 bg-brand-300/60"></span>
+                                        Now showing · No. {{ str_pad($i + 1, 2, '0', STR_PAD_LEFT) }}
+                                    </div>
+
+                                    <h1 class="slide-title mt-5 font-display text-6xl leading-[0.9] tracking-tight uppercase sm:text-8xl xl:text-[9rem]">{{ $movie->title }}</h1>
+
+                                    <div class="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 font-ticket text-xs tracking-wider text-zinc-400 uppercase">
+                                        @if($movie->rating)
+                                            <span class="text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
+                                        @endif
+                                        <span>{{ $movie->release_year }}</span>
+                                        <span>{{ $movie->runtime }}</span>
+                                        <span class="border border-white/25 px-1.5">{{ $movie->age_rating }}</span>
+                                        <span class="text-zinc-500">{{ $movie->genres->pluck('name')->join(' / ') }}</span>
+                                    </div>
+
+                                    <p class="mt-5 line-clamp-3 max-w-xl text-sm leading-relaxed text-zinc-300 sm:text-base">{{ $movie->synopsis }}</p>
+
+                                    <div class="mt-8 flex flex-wrap items-center gap-5">
+                                        {{-- Ticket-stub buy button --}}
+                                        <form method="POST" action="{{ route('cart.store', $movie) }}">
+                                            @csrf
+                                            <button class="ticket group">
+                                                <span class="ticket-main">
+                                                    <span class="block font-ticket text-[10px] tracking-[0.3em] text-secondary/70 uppercase">Admit one · Keep forever</span>
+                                                    <span class="mt-0.5 block font-display text-2xl tracking-wide uppercase">Buy {{ $movie->price }}</span>
+                                                </span>
+                                                <span class="ticket-stub">
+                                                    <svg class="size-5 transition group-hover:scale-110" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                                                </span>
+                                            </button>
+                                        </form>
+                                        @if($movie->has_trailer)
+                                            <a href="{{ route('movies.show', $movie) }}#trailer" class="flex items-center gap-2 border border-white/20 px-4 py-3 font-ticket text-xs tracking-[0.2em] text-zinc-200 uppercase hover:border-brand-300 hover:text-white">
+                                                <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Trailer
+                                            </a>
+                                        @endif
+                                        <a href="{{ route('movies.show', $movie) }}" class="group flex items-center gap-2 font-ticket text-xs tracking-[0.2em] text-zinc-300 uppercase hover:text-white">
+                                            Read the details
+                                            <span class="transition group-hover:translate-x-1">→</span>
+                                        </a>
+                                    </div>
                                 </div>
-                                <h1 class="mt-4 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">{{ $movie->title }}</h1>
-                                <p class="mt-3 text-sm text-zinc-400">{{ $movie->genres->pluck('name')->join(' · ') }}@if($movie->country) · {{ $movie->country }}@endif</p>
-                                <p class="mt-4 line-clamp-3 text-sm leading-relaxed text-zinc-300 sm:text-base">{{ $movie->synopsis }}</p>
-                                <div class="mt-7 flex flex-wrap gap-3">
-                                    <form method="POST" action="{{ route('cart.store', $movie) }}">
-                                        @csrf
-                                        <button class="btn-primary rounded-full px-6 py-3">
-                                            <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                                            Buy · {{ $movie->price }}
-                                        </button>
-                                    </form>
-                                    <a href="{{ route('movies.show', $movie) }}" class="btn-ghost rounded-full px-6 py-3">Details</a>
+
+                                {{-- Poster pinned to the wall --}}
+                                <div class="relative hidden justify-self-center lg:block">
+                                    <div class="absolute inset-0 translate-x-6 translate-y-3 rotate-6 rounded-sm opacity-50"
+                                         style="background: linear-gradient(165deg, hsl({{ ($movie->poster_hue + 50) % 360 }} 50% 25%), hsl({{ $movie->poster_hue }} 50% 10%));"></div>
+                                    <div class="slide-poster relative -rotate-3">
+                                        <span class="tape"></span>
+                                        <x-poster :movie="$movie" class="w-64 rounded-sm shadow-2xl shadow-black/70 ring-1 ring-white/10 xl:w-72" />
+                                    </div>
                                 </div>
                             </div>
-                            <x-poster :movie="$movie" class="ml-auto hidden w-56 shrink-0 shadow-2xl shadow-black/60 ring-1 ring-white/10 lg:block xl:w-64" />
-                        </div>
-                    </article>
-                @endforeach
+                        </article>
+                    @endforeach
+                </div>
 
+                {{-- Programme: numbered list that doubles as the slide picker --}}
                 @if($slides->count() > 1)
-                    <div class="absolute bottom-6 left-6 z-10 flex items-center gap-2 sm:left-12">
-                        @foreach($slides as $i => $movie)
-                            <button type="button" data-slider-dot class="h-2 rounded-full transition-all {{ $i === 0 ? 'w-8 bg-secondary' : 'w-2 bg-white/30' }}" aria-label="Show {{ $movie->title }}"></button>
-                        @endforeach
-                    </div>
-                    <div class="absolute right-6 bottom-6 z-10 flex gap-2">
-                        <button type="button" data-slider-prev class="rounded-full bg-black/40 p-2.5 ring-1 ring-white/15 backdrop-blur hover:bg-black/60" aria-label="Previous">
-                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor"><path stroke-linecap="round" d="m15 6-6 6 6 6"/></svg>
-                        </button>
-                        <button type="button" data-slider-next class="rounded-full bg-black/40 p-2.5 ring-1 ring-white/15 backdrop-blur hover:bg-black/60" aria-label="Next">
-                            <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor"><path stroke-linecap="round" d="m9 6 6 6-6 6"/></svg>
-                        </button>
+                    <div class="relative z-10 flex items-stretch border-t border-white/[0.08]">
+                        <ol class="scrollbar-none flex flex-1 overflow-x-auto">
+                            @foreach($slides as $i => $movie)
+                                <li class="min-w-40 flex-1">
+                                    <button type="button" data-slider-dot class="programme-item {{ $i === 0 ? 'is-active' : '' }}" aria-label="Show {{ $movie->title }}">
+                                        <span class="programme-bar"></span>
+                                        <span class="font-ticket text-[10px] tracking-[0.25em] text-zinc-500">{{ str_pad($i + 1, 2, '0', STR_PAD_LEFT) }}</span>
+                                        <span class="programme-name block truncate text-left text-sm font-semibold">{{ $movie->title }}</span>
+                                    </button>
+                                </li>
+                            @endforeach
+                        </ol>
+                        <div class="hidden items-center gap-1 border-l border-white/[0.08] pl-4 sm:flex">
+                            <button type="button" data-slider-prev class="p-2 text-zinc-400 hover:text-white" aria-label="Previous">
+                                <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" d="m15 6-6 6 6 6"/></svg>
+                            </button>
+                            <button type="button" data-slider-next class="p-2 text-zinc-400 hover:text-white" aria-label="Next">
+                                <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" d="m9 6 6 6-6 6"/></svg>
+                            </button>
+                        </div>
                     </div>
                 @endif
             </div>
         </section>
     @endif
 
-    <x-movie-row title="Trending Movies" :movies="$trending" :tabs="$trendingTabs" :href="route('ranking', ['tab' => 'bestsellers'])" />
+    {{-- Scrolling title ticker --}}
+    @php $ticker = $trending->take(10); @endphp
+    @if($ticker->isNotEmpty())
+        <div class="relative z-10 -mt-px -rotate-1 overflow-hidden bg-brand-gradient py-3 shadow-xl shadow-brand-500/20" aria-hidden="true">
+            <div class="marquee flex w-max">
+                @foreach([0, 1] as $copy)
+                    <div class="flex shrink-0 items-center">
+                        @foreach($ticker as $movie)
+                            <span class="px-6 font-display text-xl tracking-wider text-secondary uppercase sm:text-2xl">{{ $movie->title }}</span>
+                            <span class="text-secondary/50">✦</span>
+                        @endforeach
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 
+    <x-movie-row reel="01" title="Trending Now" :movies="$trending" :tabs="$trendingTabs" :href="route('ranking', ['tab' => 'bestsellers'])" />
+
+    {{-- Genres as a wall of big type --}}
     @if($categories->isNotEmpty())
-        <section class="mx-auto mt-12 max-w-[1440px] px-4 sm:px-8">
-            <h2 class="mb-4 text-xl font-extrabold tracking-tight sm:text-2xl">Popular Categories</h2>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <section class="mx-auto mt-20 max-w-[1440px] px-4 sm:px-8">
+            <x-section-heading reel="02" title="Pick a Mood" />
+            <div class="flex flex-wrap items-baseline gap-x-8 gap-y-2">
                 @foreach($categories as $genre)
-                    @php $hue = crc32($genre->name) % 360; @endphp
-                    <a href="{{ route('movies.index', ['genre' => $genre->slug]) }}"
-                       class="group relative flex h-24 items-end overflow-hidden rounded-xl p-4 ring-1 ring-white/[0.06] transition hover:-translate-y-0.5 hover:ring-white/20"
-                       style="background: linear-gradient(135deg, hsl({{ $hue }} 60% 28%), hsl({{ ($hue + 40) % 360 }} 60% 12%));">
-                        <span class="absolute -top-4 -right-2 text-7xl font-black text-white/[0.07] transition group-hover:scale-110">{{ mb_substr($genre->name, 0, 1) }}</span>
-                        <div class="relative">
-                            <div class="font-bold">{{ $genre->name }}</div>
-                            <div class="text-xs text-white/60">{{ $genre->movies_count }} {{ Str::plural('movie', $genre->movies_count) }}</div>
-                        </div>
+                    <a href="{{ route('movies.index', ['genre' => $genre->slug]) }}" class="genre-word group">
+                        <span>{{ $genre->name }}</span><sup class="ml-1 font-ticket text-xs font-normal tracking-normal text-zinc-500 group-hover:text-brand-300">{{ $genre->movies_count }}</sup>
                     </a>
                 @endforeach
             </div>
         </section>
     @endif
 
-    <x-movie-row title="Recently Added" :movies="$recentlyAdded" :href="route('movies.index', ['sort' => 'newest'])" />
-    <x-movie-row title="Top Rated" :movies="$topRated" :href="route('ranking')" />
+    <x-movie-row reel="03" title="Fresh Arrivals" :movies="$recentlyAdded" :href="route('movies.index', ['sort' => 'newest'])" />
+
+    {{-- Top rated as a chart: #1 featured, the rest as ranked lines --}}
+    @if($topRated->isNotEmpty())
+        @php $chart = $topRated->take(6); $first = $chart->first(); @endphp
+        <section class="mx-auto mt-20 max-w-[1440px] px-4 sm:px-8">
+            <x-section-heading reel="04" title="The Critics' Chart" :href="route('ranking')" />
+            <div class="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <a href="{{ route('movies.show', $first) }}" class="group relative flex gap-6 overflow-hidden rounded-sm bg-ink-900 p-6 ring-1 ring-white/[0.06] hover:ring-brand-400/40">
+                    <span class="pointer-events-none absolute -right-2 -bottom-12 font-display text-[16rem] leading-none text-white/[0.04]">1</span>
+                    <x-poster :movie="$first" class="w-32 shrink-0 rounded-sm sm:w-40" />
+                    <div class="relative flex flex-col justify-center">
+                        <span class="font-ticket text-[10px] tracking-[0.3em] text-brand-300 uppercase">No. 1 this week</span>
+                        <h3 class="mt-2 font-display text-3xl leading-none uppercase group-hover:text-brand-300 sm:text-4xl">{{ $first->title }}</h3>
+                        <p class="mt-2 text-xs text-zinc-500">{{ $first->meta_line }}</p>
+                        <div class="mt-4 flex items-center gap-4">
+                            <span class="font-display text-3xl text-secondary">★ {{ number_format((float) $first->rating, 1) }}</span>
+                            <span class="font-ticket text-xs text-zinc-300">{{ $first->price }}</span>
+                        </div>
+                    </div>
+                </a>
+                <ol class="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+                    @foreach($chart->skip(1) as $movie)
+                        <li>
+                            <a href="{{ route('movies.show', $movie) }}" class="group flex items-center gap-5 py-3.5">
+                                <span class="w-10 font-display text-3xl text-zinc-700 group-hover:text-brand-400">{{ $loop->iteration + 1 }}</span>
+                                <x-poster :movie="$movie" class="w-10 shrink-0 rounded-sm [&_span]:hidden" />
+                                <div class="min-w-0 flex-1">
+                                    <div class="truncate font-semibold group-hover:text-brand-300">{{ $movie->title }}</div>
+                                    <div class="truncate text-xs text-zinc-500">{{ $movie->meta_line }}</div>
+                                </div>
+                                <span class="font-ticket text-sm text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
+                                <span class="hidden w-28 text-right font-ticket text-xs text-zinc-400 sm:block">{{ $movie->price }}</span>
+                            </a>
+                        </li>
+                    @endforeach
+                </ol>
+            </div>
+        </section>
+    @endif
 @endsection
