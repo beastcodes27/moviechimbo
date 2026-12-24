@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Genre;
 use App\Models\Movie;
+use App\Rules\PlayableVideoUrl;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -58,7 +59,7 @@ class MovieController extends Controller
             return back()->with('status', "{$movie->title} has buyers, so it was unpublished instead of deleted.");
         }
 
-        Storage::disk('public')->delete(array_filter([$movie->poster_path]));
+        Storage::disk('public')->delete(array_filter([$movie->poster_path, $movie->trailer_path]));
         Storage::disk('local')->delete(array_filter([$movie->video_path]));
         $movie->delete();
 
@@ -79,10 +80,14 @@ class MovieController extends Controller
             'director' => ['nullable', 'string', 'max:255'],
             'cast' => ['nullable', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0', 'max:1000000'],
-            'trailer_url' => ['nullable', 'url', 'max:255'],
+            'trailer_source' => ['nullable', Rule::in(['upload', 'link'])],
+            'trailer_url' => ['nullable', 'url', 'max:2048', new PlayableVideoUrl],
+            'video_source' => ['nullable', Rule::in(['upload', 'link'])],
+            'video_url' => ['nullable', 'url', 'max:2048', new PlayableVideoUrl],
             'genres' => ['array'],
             'genres.*' => ['integer', 'exists:genres,id'],
             'poster' => ['nullable', 'image', 'max:4096'],
+            'trailer' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:'.(1024 * 500)], // 500 MB
             'video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:'.(1024 * 1024 * 4)], // 4 GB
         ]);
 
@@ -98,16 +103,42 @@ class MovieController extends Controller
             $data['poster_path'] = $request->file('poster')->store('posters', 'public');
         }
 
-        if ($request->hasFile('video')) {
-            if ($movie?->video_path) {
-                Storage::disk('local')->delete($movie->video_path);
-            }
-            // Private disk: only reachable through LibraryController's ownership check.
-            $data['video_path'] = $request->file('video')->store('videos', 'local');
-        }
+        // Trailers are public (anyone can watch before buying); movie files stay private and
+        // are only reachable through LibraryController's ownership check.
+        $this->applyMedia($request, $data, $movie, 'trailer', 'trailer_path', 'trailer_url', 'public', 'trailers');
+        $this->applyMedia($request, $data, $movie, 'video', 'video_path', 'video_url', 'local', 'videos');
 
-        unset($data['price'], $data['genres'], $data['poster'], $data['video']);
+        unset($data['price'], $data['genres'], $data['poster'], $data['trailer'], $data['video'], $data['trailer_source'], $data['video_source']);
 
         return $data;
+    }
+
+    /**
+     * Each video can come from an upload or a link; the admin picks one with a "<field>_source" radio.
+     * Choosing a link (and giving one) deletes the uploaded file; choosing upload clears the link.
+     */
+    private function applyMedia(Request $request, array &$data, ?Movie $movie, string $field, string $pathColumn, string $urlColumn, string $disk, string $dir): void
+    {
+        $oldPath = $movie?->{$pathColumn};
+        $deleteOld = fn () => $oldPath && Storage::disk($disk)->delete($oldPath);
+
+        if ($request->input("{$field}_source") === 'link') {
+            $data[$urlColumn] = $data[$urlColumn] ?? null;
+            if ($data[$urlColumn]) {
+                $deleteOld();
+                $data[$pathColumn] = null;
+            }
+
+            return;
+        }
+
+        $data[$urlColumn] = null;
+        if ($request->hasFile($field)) {
+            $deleteOld();
+            $data[$pathColumn] = $request->file($field)->store($dir, $disk);
+        } elseif ($request->boolean("remove_{$field}")) {
+            $deleteOld();
+            $data[$pathColumn] = null;
+        }
     }
 }

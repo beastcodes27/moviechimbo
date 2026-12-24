@@ -24,7 +24,7 @@
                         </td>
                         <td class="px-4 py-3">{{ $movie->price }}</td>
                         <td class="px-4 py-3">{{ $movie->buyers_count }}</td>
-                        <td class="px-4 py-3">{!! $movie->video_path ? '<span class="text-emerald-400">✓</span>' : '<span class="text-zinc-600">—</span>' !!}</td>
+                        <td class="px-4 py-3">@if($movie->video_path)<span class="text-emerald-400" title="Uploaded file">✓ File</span>@elseif($movie->has_video)<span class="text-sky-300" title="Video link">✓ Link</span>@else<span class="text-zinc-600">—</span>@endif</td>
                         <td class="px-4 py-3 space-x-1">
                             @if($movie->is_published)
                                 <span class="badge bg-emerald-500/10 text-emerald-300 ring-emerald-500/30">Live</span>
@@ -34,6 +34,7 @@
                             @if($movie->is_featured)<span class="badge bg-brand-400/10 text-brand-300 ring-brand-400/30">Featured</span>@endif
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <a href="{{ route('library.watch', $movie) }}" class="mr-3 text-zinc-300 hover:underline">Watch</a>
                             <a href="{{ route('admin.movies.edit', $movie) }}" class="text-brand-300 hover:underline">Edit</a>
                             <form method="POST" action="{{ route('admin.movies.destroy', $movie) }}" class="inline" onsubmit="return confirm('Delete {{ addslashes($movie->title) }}?')">
                                 @csrf @method('DELETE')

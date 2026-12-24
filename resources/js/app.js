@@ -21,6 +21,16 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+// Admin "Upload file / Video link" switch: show only the inputs for the chosen source
+document.querySelectorAll('[data-video-field]').forEach((field) => {
+    const panels = field.querySelectorAll('[data-source]');
+    field.querySelectorAll('input[type=radio]').forEach((radio) =>
+        radio.addEventListener('change', () =>
+            panels.forEach((p) => p.classList.toggle('hidden', p.dataset.source !== radio.value)),
+        ),
+    );
+});
+
 // Hero slider: autoplay, arrows, dots, pause on hover
 document.querySelectorAll('[data-slider]').forEach((slider) => {
     const slides = [...slider.querySelectorAll('[data-slide]')];

@@ -66,10 +66,6 @@
                     <label class="label" for="cast">Cast</label>
                     <input id="cast" name="cast" value="{{ old('cast', $movie->cast) }}" class="input" placeholder="Comma separated">
                 </div>
-                <div class="sm:col-span-2">
-                    <label class="label" for="trailer_url">Trailer URL (YouTube)</label>
-                    <input id="trailer_url" name="trailer_url" type="url" value="{{ old('trailer_url', $movie->trailer_url) }}" class="input">
-                </div>
             </div>
 
             <fieldset>
@@ -104,12 +100,12 @@
                 <input id="poster" type="file" name="poster" accept="image/*" class="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-zinc-200">
             </div>
 
-            <div class="card space-y-3 p-5">
-                <label class="label" for="video">Movie file (MP4/WebM)</label>
-                @if($movie->video_path)<p class="text-xs text-emerald-400">✓ File uploaded. Choose a new one to replace it.</p>@endif
-                <input id="video" type="file" name="video" accept="video/mp4,video/webm,video/quicktime" class="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-zinc-200">
-                <p class="text-xs text-zinc-500">Stored privately. Only buyers can stream or download it.</p>
-            </div>
+            <x-video-field name="trailer" label="Trailer" :path="$movie->trailer_path" :url="$movie->trailer_url"
+                           :preview="$movie->trailer_path ? $movie->trailer_source?->src : null"
+                           max-size="500 MB" note="Public: anyone can watch it on the movie page." />
+
+            <x-video-field name="video" label="Movie" :path="$movie->video_path" :url="$movie->video_url"
+                           max-size="4 GB" note="Stored privately. Only buyers can stream or download it." />
         </div>
     </form>
 @endsection
