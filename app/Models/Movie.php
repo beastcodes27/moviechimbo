@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Money;
+use App\Support\VideoSource;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'title', 'tagline', 'synopsis', 'release_year', 'duration_minutes', 'age_rating', 'rating', 'country',
-    'director', 'cast', 'price_cents', 'poster_path', 'trailer_url', 'video_path',
+    'director', 'cast', 'price_cents', 'poster_path', 'trailer_url', 'trailer_path', 'video_path', 'video_url',
     'is_published', 'is_featured',
 ])]
 class Movie extends Model
@@ -96,16 +97,32 @@ class Movie extends Model
         return crc32($this->title) % 360;
     }
 
-    /** Convert a YouTube watch/short link to an embeddable URL. */
-    public function getTrailerEmbedUrlAttribute(): ?string
+    /** What to play as the trailer: the uploaded file if there is one, else the pasted link. */
+    public function getTrailerSourceAttribute(): ?VideoSource
     {
-        if (! $this->trailer_url) {
-            return null;
-        }
-        if (preg_match('~(?:youtube\.com/(?:watch\?v=|embed/)|youtu\.be/)([\w-]{11})~', $this->trailer_url, $m)) {
-            return "https://www.youtube-nocookie.com/embed/{$m[1]}";
-        }
+        return $this->trailer_path
+            ? VideoSource::file(Storage::disk('public')->url($this->trailer_path))
+            : VideoSource::fromUrl($this->trailer_url);
+    }
 
-        return null;
+    public function getHasTrailerAttribute(): bool
+    {
+        return $this->trailer_source !== null;
+    }
+
+    /**
+     * What buyers play: the private uploaded file (streamed through the ownership check),
+     * else the pasted link. Only render this on pages that already checked ownership.
+     */
+    public function getVideoSourceAttribute(): ?VideoSource
+    {
+        return $this->video_path
+            ? VideoSource::file(route('library.stream', $this))
+            : VideoSource::fromUrl($this->video_url);
+    }
+
+    public function getHasVideoAttribute(): bool
+    {
+        return $this->video_path || VideoSource::fromUrl($this->video_url);
     }
 }
