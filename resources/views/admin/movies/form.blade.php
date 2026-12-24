@@ -2,7 +2,7 @@
 @section('title', $movie->exists ? 'Edit '.$movie->title : 'Add movie')
 
 @section('admin')
-    <h1 class="text-2xl font-bold">{{ $movie->exists ? 'Edit movie' : 'Add movie' }}</h1>
+    <h1 class="text-2xl font-bold">{{ $movie->exists ? 'Edit '.($movie->isSeries() ? 'series' : 'movie') : 'Add a title' }}</h1>
 
     @if($errors->any())
         <div class="mt-4 rounded-lg bg-red-500/10 px-4 py-3 text-sm text-red-300 ring-1 ring-red-500/20">
@@ -18,6 +18,19 @@
 
         <div class="card space-y-5 p-6">
             <div class="grid gap-5 sm:grid-cols-2">
+                @php $type = old('type', $movie->type ?? 'movie'); @endphp
+                <fieldset class="sm:col-span-2">
+                    <legend class="label">Type</legend>
+                    <div class="grid max-w-sm grid-cols-2 gap-1 rounded-lg bg-ink-950 p-1 text-sm font-semibold">
+                        @foreach(['movie' => 'Single movie', 'series' => 'Series'] as $value => $text)
+                            <label class="cursor-pointer">
+                                <input type="radio" name="type" value="{{ $value }}" class="peer sr-only" data-type-switch @checked($type === $value)>
+                                <span class="block rounded-md py-2 text-center text-zinc-400 peer-checked:bg-white/10 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400">{{ $text }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="mt-1.5 text-xs text-zinc-500">A series is sold as a whole; you add its episodes (links or uploads) after saving.</p>
+                </fieldset>
                 <div class="sm:col-span-2">
                     <label class="label" for="title">Title</label>
                     <input id="title" name="title" value="{{ old('title', $movie->title) }}" class="input" required>
@@ -47,7 +60,7 @@
                     <input id="release_year" name="release_year" type="number" value="{{ old('release_year', $movie->release_year ?? date('Y')) }}" class="input" required>
                 </div>
                 <div>
-                    <label class="label" for="duration_minutes">Runtime (minutes)</label>
+                    <label class="label" for="duration_minutes">Runtime (minutes<span data-only="series" class="{{ $type === 'series' ? '' : 'hidden' }}">, per episode</span>)</label>
                     <input id="duration_minutes" name="duration_minutes" type="number" value="{{ old('duration_minutes', $movie->duration_minutes) }}" class="input" required>
                 </div>
                 <div>
@@ -104,8 +117,20 @@
                            :preview="$movie->trailer_path ? $movie->trailer_source?->src : null"
                            max-size="500 MB" note="Public: anyone can watch it on the movie page." />
 
-            <x-video-field name="video" label="Movie" :path="$movie->video_path" :url="$movie->video_url"
-                           max-size="4 GB" note="Stored privately. Only buyers can stream or download it." />
+            <div data-only="movie" class="{{ $type === 'movie' ? '' : 'hidden' }}">
+                <x-video-field name="video" label="Movie" :path="$movie->video_path" :url="$movie->video_url"
+                               max-size="4 GB" note="Stored privately. Only buyers can stream or download it." />
+            </div>
+
+            <div data-only="series" class="card space-y-3 p-5 {{ $type === 'series' ? '' : 'hidden' }}">
+                <div class="label mb-0">Episodes</div>
+                @if($movie->exists && $movie->isSeries())
+                    <p class="text-sm text-zinc-400">{{ $movie->length_label }}</p>
+                    <a href="{{ route('admin.movies.episodes.index', $movie) }}" class="btn-ghost w-full">Manage episodes →</a>
+                @else
+                    <p class="text-xs text-zinc-500">Save first, then add episodes one by one or paste many links at once.</p>
+                @endif
+            </div>
         </div>
     </form>
 @endsection

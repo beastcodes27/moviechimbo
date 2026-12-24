@@ -31,6 +31,13 @@ document.querySelectorAll('[data-video-field]').forEach((field) => {
     );
 });
 
+// Admin movie form: show the fields that belong to the chosen type (movie / series)
+document.querySelectorAll('[data-type-switch]').forEach((radio) =>
+    radio.addEventListener('change', () =>
+        document.querySelectorAll('[data-only]').forEach((el) => el.classList.toggle('hidden', el.dataset.only !== radio.value)),
+    ),
+);
+
 // Hero slider: autoplay, arrows, dots, pause on hover
 document.querySelectorAll('[data-slider]').forEach((slider) => {
     const slides = [...slider.querySelectorAll('[data-slide]')];

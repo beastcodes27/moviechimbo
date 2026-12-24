@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Genre;
 use App\Models\Movie;
 use App\Rules\PlayableVideoUrl;
+use App\Support\MediaInput;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,7 +17,7 @@ class MovieController extends Controller
     public function index(Request $request)
     {
         return view('admin.movies.index', [
-            'movies' => Movie::withCount('buyers')
+            'movies' => Movie::withCount(['buyers', 'episodes'])
                 ->when($request->q, fn ($q, $t) => $q->where('title', 'like', "%{$t}%"))
                 ->latest()
                 ->paginate(20)
@@ -24,9 +25,9 @@ class MovieController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
-        return view('admin.movies.form', ['movie' => new Movie(['is_published' => true]), 'genres' => Genre::orderBy('name')->get()]);
+        return view('admin.movies.form', ['movie' => new Movie(['is_published' => true, 'type' => $request->query('type') === 'series' ? 'series' : 'movie']), 'genres' => Genre::orderBy('name')->get()]);
     }
 
     public function store(Request $request)
@@ -34,7 +35,9 @@ class MovieController extends Controller
         $movie = Movie::create($this->validated($request));
         $movie->genres()->sync($request->input('genres', []));
 
-        return redirect()->route('admin.movies.index')->with('status', "{$movie->title} created.");
+        return $movie->isSeries()
+            ? redirect()->route('admin.movies.episodes.index', $movie)->with('status', "{$movie->title} created. Now add its episodes.")
+            : redirect()->route('admin.movies.index')->with('status', "{$movie->title} created.");
     }
 
     public function edit(Movie $movie)
@@ -60,7 +63,7 @@ class MovieController extends Controller
         }
 
         Storage::disk('public')->delete(array_filter([$movie->poster_path, $movie->trailer_path]));
-        Storage::disk('local')->delete(array_filter([$movie->video_path]));
+        Storage::disk('local')->delete(array_filter([$movie->video_path, ...$movie->episodes()->pluck('video_path')]));
         $movie->delete();
 
         return back()->with('status', "{$movie->title} deleted.");
@@ -69,6 +72,7 @@ class MovieController extends Controller
     private function validated(Request $request, ?Movie $movie = null): array
     {
         $data = $request->validate([
+            'type' => ['nullable', Rule::in(['movie', 'series'])],
             'title' => ['required', 'string', 'max:255'],
             'tagline' => ['nullable', 'string', 'max:255'],
             'synopsis' => ['required', 'string', 'max:5000'],
@@ -91,6 +95,7 @@ class MovieController extends Controller
             'video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:'.(1024 * 1024 * 4)], // 4 GB
         ]);
 
+        $data['type'] ??= $movie?->type ?? 'movie';
         $data['price_cents'] = Money::toCents($data['price']);
         $data['country'] = isset($data['country']) ? strtoupper($data['country']) : null;
         $data['is_published'] = $request->boolean('is_published');
@@ -105,40 +110,16 @@ class MovieController extends Controller
 
         // Trailers are public (anyone can watch before buying); movie files stay private and
         // are only reachable through LibraryController's ownership check.
-        $this->applyMedia($request, $data, $movie, 'trailer', 'trailer_path', 'trailer_url', 'public', 'trailers');
-        $this->applyMedia($request, $data, $movie, 'video', 'video_path', 'video_url', 'local', 'videos');
+        MediaInput::apply($request, $data, $movie, 'trailer', 'trailer_path', 'trailer_url', 'public', 'trailers');
+        if ($data['type'] === 'movie') {
+            // A series has no single video: its episodes carry their own (see EpisodeController).
+            MediaInput::apply($request, $data, $movie, 'video', 'video_path', 'video_url', 'local', 'videos');
+        } else {
+            unset($data['video'], $data['video_source'], $data['video_url']);
+        }
 
-        unset($data['price'], $data['genres'], $data['poster'], $data['trailer'], $data['video'], $data['trailer_source'], $data['video_source']);
+        unset($data['price'], $data['genres'], $data['poster']);
 
         return $data;
-    }
-
-    /**
-     * Each video can come from an upload or a link; the admin picks one with a "<field>_source" radio.
-     * Choosing a link (and giving one) deletes the uploaded file; choosing upload clears the link.
-     */
-    private function applyMedia(Request $request, array &$data, ?Movie $movie, string $field, string $pathColumn, string $urlColumn, string $disk, string $dir): void
-    {
-        $oldPath = $movie?->{$pathColumn};
-        $deleteOld = fn () => $oldPath && Storage::disk($disk)->delete($oldPath);
-
-        if ($request->input("{$field}_source") === 'link') {
-            $data[$urlColumn] = $data[$urlColumn] ?? null;
-            if ($data[$urlColumn]) {
-                $deleteOld();
-                $data[$pathColumn] = null;
-            }
-
-            return;
-        }
-
-        $data[$urlColumn] = null;
-        if ($request->hasFile($field)) {
-            $deleteOld();
-            $data[$pathColumn] = $request->file($field)->store($dir, $disk);
-        } elseif ($request->boolean("remove_{$field}")) {
-            $deleteOld();
-            $data[$pathColumn] = null;
-        }
     }
 }

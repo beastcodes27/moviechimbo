@@ -7,6 +7,7 @@
         <div class="flex gap-3">
             <form><input type="search" name="q" value="{{ request('q') }}" placeholder="Search titles…" class="input py-2"></form>
             <a href="{{ route('admin.movies.create') }}" class="btn-primary">+ Add movie</a>
+            <a href="{{ route('admin.movies.create', ['type' => 'series']) }}" class="btn-ghost">+ Add series</a>
         </div>
     </div>
 
@@ -20,11 +21,11 @@
                     <tr>
                         <td class="px-4 py-3">
                             <a href="{{ route('movies.show', $movie) }}" class="font-medium hover:text-brand-300">{{ $movie->title }}</a>
-                            <div class="text-xs text-zinc-500">{{ $movie->release_year }}</div>
+                            <div class="text-xs text-zinc-500">{{ $movie->isSeries() ? 'Series · ' : '' }}{{ $movie->release_year }}</div>
                         </td>
                         <td class="px-4 py-3">{{ $movie->price }}</td>
                         <td class="px-4 py-3">{{ $movie->buyers_count }}</td>
-                        <td class="px-4 py-3">@if($movie->video_path)<span class="text-emerald-400" title="Uploaded file">✓ File</span>@elseif($movie->has_video)<span class="text-sky-300" title="Video link">✓ Link</span>@else<span class="text-zinc-600">—</span>@endif</td>
+                        <td class="px-4 py-3">@if($movie->isSeries())<a href="{{ route('admin.movies.episodes.index', $movie) }}" class="{{ $movie->episodes_count ? 'text-emerald-400' : 'text-amber-300' }} hover:underline">{{ $movie->episodes_count }} eps</a>@elseif($movie->video_path)<span class="text-emerald-400" title="Uploaded file">✓ File</span>@elseif($movie->has_video)<span class="text-sky-300" title="Video link">✓ Link</span>@else<span class="text-zinc-600">—</span>@endif</td>
                         <td class="px-4 py-3 space-x-1">
                             @if($movie->is_published)
                                 <span class="badge bg-emerald-500/10 text-emerald-300 ring-emerald-500/30">Live</span>
@@ -35,6 +36,7 @@
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
                             <a href="{{ route('library.watch', $movie) }}" class="mr-3 text-zinc-300 hover:underline">Watch</a>
+                            @if($movie->isSeries())<a href="{{ route('admin.movies.episodes.index', $movie) }}" class="mr-3 text-zinc-300 hover:underline">Episodes</a>@endif
                             <a href="{{ route('admin.movies.edit', $movie) }}" class="text-brand-300 hover:underline">Edit</a>
                             <form method="POST" action="{{ route('admin.movies.destroy', $movie) }}" class="inline" onsubmit="return confirm('Delete {{ addslashes($movie->title) }}?')">
                                 @csrf @method('DELETE')

@@ -42,12 +42,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/library/{movie}/watch', [LibraryController::class, 'watch'])->name('library.watch');
     Route::get('/library/{movie}/stream', [LibraryController::class, 'stream'])->name('library.stream');
     Route::get('/library/{movie}/download', [LibraryController::class, 'download'])->name('library.download');
+    Route::scopeBindings()->group(function () {
+        Route::get('/library/{movie}/episodes/{episode}/stream', [LibraryController::class, 'streamEpisode'])->name('library.episodes.stream');
+        Route::get('/library/{movie}/episodes/{episode}/download', [LibraryController::class, 'downloadEpisode'])->name('library.episodes.download');
+    });
 });
 
 // Admin
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::resource('movies', Admin\MovieController::class)->except('show');
+    Route::post('movies/{movie}/episodes/bulk', [Admin\EpisodeController::class, 'bulk'])->name('movies.episodes.bulk');
+    Route::resource('movies.episodes', Admin\EpisodeController::class)->except(['create', 'show'])->scoped();
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
 });
