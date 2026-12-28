@@ -319,6 +319,31 @@ class StoreTest extends TestCase
         $this->actingAs(User::factory()->create())->get(route('admin.withdrawals.index'))->assertForbidden();
     }
 
+    public function test_admin_can_quick_edit_movie_title_and_categories(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $movie = Movie::factory()->create(['title' => 'Old Title']);
+        $old = Genre::factory()->create(['name' => 'Action']);
+        $new = Genre::factory()->create(['name' => 'Drama']);
+        $movie->genres()->attach($old);
+
+        $this->actingAs($admin)->put(route('admin.movies.quick-update', $movie), [
+            'title' => 'New Title',
+            'genres' => [$new->id],
+        ])->assertRedirect();
+
+        $movie->refresh();
+        $this->assertSame('New Title', $movie->title);
+        $this->assertSame([$new->id], $movie->genres->pluck('id')->all());
+
+        $this->get(route('admin.movies.index'))->assertOk()->assertSee('Quick edit')->assertSee('Categories');
+        $this->get(route('admin.movies.index', ['genre' => $new->slug]))->assertSee('New Title');
+
+        $this->actingAs(User::factory()->create())->put(route('admin.movies.quick-update', $movie), [
+            'title' => 'Hacked',
+        ])->assertForbidden();
+    }
+
     public function test_deleting_a_purchased_movie_unpublishes_instead(): void
     {
         $movie = Movie::factory()->create();

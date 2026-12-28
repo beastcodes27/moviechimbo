@@ -21,6 +21,27 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
+// Admin movies list: quick edit dialog for a movie's title and categories
+const quickDialog = document.querySelector('#quick-edit-dialog');
+if (quickDialog) {
+    const form = quickDialog.querySelector('form');
+    const title = form.querySelector('[name=title]');
+    const genreInputs = [...form.querySelectorAll('[name="genres[]"]')];
+    document.querySelectorAll('[data-quick-edit]').forEach((button) =>
+        button.addEventListener('click', () => {
+            form.action = button.dataset.action;
+            title.value = button.dataset.title;
+            const ids = (button.dataset.genres || '').split(',').filter(Boolean);
+            genreInputs.forEach((input) => { input.checked = ids.includes(input.value); });
+            quickDialog.showModal();
+        }),
+    );
+    quickDialog.querySelectorAll('[data-quick-edit-close]').forEach((button) =>
+        button.addEventListener('click', () => quickDialog.close()),
+    );
+    quickDialog.addEventListener('click', (e) => { if (e.target === quickDialog) quickDialog.close(); });
+}
+
 // Admin "Upload file / Video link" switch: show only the inputs for the chosen source
 document.querySelectorAll('[data-video-field]').forEach((field) => {
     const panels = field.querySelectorAll('[data-source]');

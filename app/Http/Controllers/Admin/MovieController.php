@@ -17,11 +17,15 @@ class MovieController extends Controller
     public function index(Request $request)
     {
         return view('admin.movies.index', [
-            'movies' => Movie::withCount(['buyers', 'episodes'])
+            'movies' => Movie::with('genres')
+                ->withCount(['buyers', 'episodes'])
                 ->when($request->q, fn ($q, $t) => $q->where('title', 'like', "%{$t}%"))
+                ->when($request->genre, fn ($q, $slug) => $q->whereHas('genres', fn ($g) => $g->where('slug', $slug)))
                 ->latest()
                 ->paginate(20)
                 ->withQueryString(),
+            'genres' => Genre::orderBy('name')->get(),
+            'currentGenre' => $request->genre ? Genre::where('slug', $request->genre)->first() : null,
         ]);
     }
 
@@ -51,6 +55,21 @@ class MovieController extends Controller
         $movie->genres()->sync($request->input('genres', []));
 
         return redirect()->route('admin.movies.index')->with('status', "{$movie->title} updated.");
+    }
+
+    /** Quick edit from the movies list: only the title and categories. */
+    public function quickUpdate(Request $request, Movie $movie)
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'genres' => ['array'],
+            'genres.*' => ['integer', 'exists:genres,id'],
+        ]);
+
+        $movie->update(['title' => $data['title']]);
+        $movie->genres()->sync($data['genres'] ?? []);
+
+        return back()->with('status', "{$movie->title} updated.");
     }
 
     public function destroy(Movie $movie)

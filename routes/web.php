@@ -59,6 +59,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     Route::resource('movies', Admin\MovieController::class)->except('show');
+    Route::put('movies/{movie}/quick', [Admin\MovieController::class, 'quickUpdate'])->name('movies.quick-update');
     Route::post('movies/{movie}/episodes/bulk', [Admin\EpisodeController::class, 'bulk'])->name('movies.episodes.bulk');
     Route::resource('movies.episodes', Admin\EpisodeController::class)->except(['create', 'show'])->scoped();
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
