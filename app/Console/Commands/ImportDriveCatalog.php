@@ -6,17 +6,21 @@ use App\Models\Movie;
 use App\Support\Money;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 
 class ImportDriveCatalog extends Command
 {
     protected $signature = 'catalog:import-drive
         {--file= : Local path to the catalog markdown (instead of downloading)}
         {--url= : Catalog download URL}
-        {--price=3500 : Price in shop currency for each title}';
+        {--price=3500 : Price in shop currency for each title}
+        {--no-thumbnails : Skip downloading thumbnails/posters from Google Drive}';
 
     protected $description = 'Import movies, series and episodes from the public NetAfrica Google Drive catalog';
 
     private const DEFAULT_URL = 'https://drive.google.com/uc?export=download&id=1SIoin8GahIDNfaLvhmA26AXpigvYqxaR';
+
+    private int $thumbnails = 0;
 
     public function handle(): int
     {
@@ -25,6 +29,7 @@ class ImportDriveCatalog extends Command
             return self::FAILURE;
         }
 
+        $this->thumbnails = 0;
         $priceCents = Money::toCents((float) $this->option('price'));
 
         [$moviesSection, $seriesSection] = $this->splitSections($markdown);
@@ -35,6 +40,7 @@ class ImportDriveCatalog extends Command
         $this->info("Movies: {$movieStats['created']} created, {$movieStats['existing']} already existed.");
         $this->info("Series: {$seriesStats['created']} created, {$seriesStats['existing']} already existed.");
         $this->info("Episodes: {$seriesStats['episodes_created']} created, {$seriesStats['episodes_updated']} updated.");
+        $this->info("Thumbnails: {$this->thumbnails} downloaded.");
 
         return self::SUCCESS;
     }
@@ -115,6 +121,7 @@ class ImportDriveCatalog extends Command
             );
 
             $movie->wasRecentlyCreated ? $stats['created']++ : $stats['existing']++;
+            $this->syncThumbnail($movie, trim($url));
         }
 
         return $stats;
@@ -156,7 +163,9 @@ class ImportDriveCatalog extends Command
             );
 
             $fallbackNumber = 1;
+            $thumbnailUrl = null;
             foreach ($episodes as [, , $rawNo, $url]) {
+                $thumbnailUrl ??= trim($url);
                 [$season, $number, $episodeTitle] = $this->parseEpisodeNumber(trim($rawNo), $fallbackNumber++);
 
                 $episode = $series->episodes()->updateOrCreate(
@@ -166,9 +175,70 @@ class ImportDriveCatalog extends Command
 
                 $episode->wasRecentlyCreated ? $stats['episodes_created']++ : $stats['episodes_updated']++;
             }
+
+            $this->syncThumbnail($series, $thumbnailUrl);
         }
 
         return $stats;
+    }
+
+    /** Download a Google Drive video thumbnail once, keeping any poster an admin already uploaded. */
+    private function syncThumbnail(Movie $movie, ?string $videoUrl): void
+    {
+        if ($this->option('no-thumbnails') || filled($movie->poster_path) || ! $videoUrl) {
+            return;
+        }
+
+        $driveId = $this->driveFileId($videoUrl);
+        if (! $driveId) {
+            return;
+        }
+
+        $url = 'https://drive.google.com/thumbnail?id='.urlencode($driveId).'&sz=w1000';
+
+        try {
+            $response = Http::withHeaders(['User-Agent' => 'Mozilla/5.0'])->timeout(30)->get($url);
+        } catch (\Throwable) {
+            return;
+        }
+
+        if (! $response->successful()) {
+            return;
+        }
+
+        $body = $response->body();
+        if ($body === '' || strlen($body) > 5 * 1024 * 1024) {
+            return;
+        }
+
+        $extension = match (true) {
+            str_starts_with($body, "\xFF\xD8\xFF") => 'jpg',
+            str_starts_with($body, "\x89PNG\r\n\x1A\n") => 'png',
+            str_starts_with($body, 'RIFF') && substr($body, 8, 4) === 'WEBP' => 'webp',
+            default => null,
+        };
+
+        if (! $extension) {
+            return;
+        }
+
+        $path = "posters/drive-{$movie->id}.{$extension}";
+        Storage::disk('public')->put($path, $body);
+        $movie->update(['poster_path' => $path]);
+        $this->thumbnails++;
+    }
+
+    private function driveFileId(string $url): ?string
+    {
+        if (preg_match('~drive\.google\.com/file/d/([A-Za-z0-9_-]+)~', $url, $match)) {
+            return $match[1];
+        }
+
+        if (preg_match('~drive\.google\.com/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+)~', $url, $match)) {
+            return $match[1];
+        }
+
+        return null;
     }
 
     /** @return array{0: string, 1: int} */
