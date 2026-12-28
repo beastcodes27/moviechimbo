@@ -48,6 +48,13 @@ class SubscriptionPackageController extends Controller
         return redirect()->route('admin.packages.index')->with('status', "{$package->name} package updated.");
     }
 
+    public function toggle(SubscriptionPackage $package)
+    {
+        $package->update(['is_active' => ! $package->is_active]);
+
+        return back()->with('status', "{$package->name} is now ".($package->is_active ? 'visible' : 'hidden').' to customers.');
+    }
+
     public function destroy(SubscriptionPackage $package)
     {
         $name = $package->name;

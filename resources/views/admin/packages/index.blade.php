@@ -36,6 +36,10 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right">
+                            <form method="POST" action="{{ route('admin.packages.toggle', $package) }}" class="inline">
+                                @csrf @method('PUT')
+                                <button class="mr-3 text-zinc-300 hover:underline">{{ $package->is_active ? 'Hide' : 'Show' }}</button>
+                            </form>
                             <a href="{{ route('admin.packages.edit', $package) }}" class="text-brand-300 hover:underline">Edit</a>
                             <form method="POST" action="{{ route('admin.packages.destroy', $package) }}" class="inline" onsubmit="return confirm('Delete {{ addslashes($package->name) }}? Existing subscribers keep access until they expire.')">
                                 @csrf @method('DELETE')

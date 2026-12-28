@@ -70,6 +70,20 @@ class SubscriptionTest extends TestCase
         ])->assertSessionHasErrors(['name', 'price', 'duration_days']);
     }
 
+    public function test_admin_can_toggle_package_visibility(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $package = $this->package();
+
+        $this->actingAs($admin)->put(route('admin.packages.toggle', $package))->assertRedirect();
+        $this->assertFalse($package->fresh()->is_active);
+        $this->get(route('subscriptions.index'))->assertSee('No packages are available right now.');
+
+        $this->actingAs($admin)->put(route('admin.packages.toggle', $package))->assertRedirect();
+        $this->assertTrue($package->fresh()->is_active);
+        $this->get(route('subscriptions.index'))->assertSee('Choose '.$package->name);
+    }
+
     public function test_package_page_lists_only_active_packages(): void
     {
         $active = SubscriptionPackage::create([
