@@ -139,7 +139,9 @@ class FimiPayTest extends TestCase
     public function test_admin_can_switch_between_gateways(): void
     {
         $this->configure();
-        $this->actingAs($this->admin)->put(route('admin.payments.update', 'sonicpesa'), ['settings' => ['api_key' => 'k', 'api_secret' => 's']]);
+        $this->actingAs($this->admin)->put(route('admin.payments.update', 'sonicpesa'), ['settings' => [
+            'api_key' => 'k', 'business_id' => 'b', 'webhook_secret' => 's',
+        ]]);
         $this->post(route('admin.payments.activate', 'sonicpesa'));
 
         $this->assertSame(['sonicpesa'], PaymentGatewayConfig::where('is_active', true)->pluck('key')->all());

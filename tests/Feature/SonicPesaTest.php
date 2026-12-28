@@ -24,10 +24,15 @@ class SonicPesaTest extends TestCase
         $this->admin = User::factory()->admin()->create();
     }
 
-    private function configure(bool $activate = true): void
+    private function configure(bool $activate = true, array $settings = []): void
     {
         $this->actingAs($this->admin)->put(route('admin.payments.update', 'sonicpesa'), [
-            'settings' => ['api_key' => 'key_123', 'api_secret' => 'secret_456', 'card_enabled' => '0'],
+            'settings' => array_merge([
+                'api_key' => 'key_123',
+                'business_id' => 'biz_1',
+                'webhook_secret' => 'whsec_456',
+                'card_enabled' => '0',
+            ], $settings),
         ])->assertSessionHasNoErrors();
 
         if ($activate) {
@@ -45,21 +50,42 @@ class SonicPesaTest extends TestCase
         return [$customer, $this->package];
     }
 
-    public function test_admin_must_fill_settings_before_activating_and_secret_is_kept_encrypted(): void
+    private function webhook(array $payload, string $secret = 'whsec_456', ?int $timestamp = null, ?string $signature = null)
+    {
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $timestamp ??= now()->timestamp;
+        $header = $signature ?? 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+
+        return $this->call('POST', route('payments.webhook', 'sonicpesa'), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SILICONIE_EVENT' => $payload['event'] ?? '',
+            'HTTP_X_SILICONIE_SIGNATURE' => $header,
+        ], $body);
+    }
+
+    public function test_admin_must_fill_settings_before_activating_and_secrets_are_kept_encrypted(): void
     {
         $this->actingAs($this->admin)->post(route('admin.payments.activate', 'sonicpesa'))->assertSessionHasErrors('gateway');
 
         $this->configure();
         $config = PaymentGatewayConfig::firstWhere('key', 'sonicpesa');
         $this->assertTrue($config->is_active);
-        $this->assertStringNotContainsString('secret_456', $config->getRawOriginal('credentials'));
+        $this->assertStringNotContainsString('key_123', $config->getRawOriginal('credentials'));
+        $this->assertStringNotContainsString('whsec_456', $config->getRawOriginal('credentials'));
 
-        // Saving again with the secret left blank keeps the old one.
-        $this->put(route('admin.payments.update', 'sonicpesa'), ['settings' => ['api_key' => 'key_789', 'api_secret' => '']]);
-        $this->assertSame('secret_456', $config->fresh()->credentials['api_secret']);
-        $this->assertSame('key_789', $config->fresh()->credentials['api_key']);
+        // Saving again with the secrets left blank keeps the old ones.
+        $this->put(route('admin.payments.update', 'sonicpesa'), ['settings' => [
+            'api_key' => '', 'business_id' => 'biz_2', 'webhook_secret' => '', 'card_enabled' => '0',
+        ]])->assertSessionHasNoErrors();
+        $fresh = $config->fresh();
+        $this->assertSame('key_123', $fresh->credentials['api_key']);
+        $this->assertSame('whsec_456', $fresh->credentials['webhook_secret']);
+        $this->assertSame('biz_2', $fresh->credentials['business_id']);
 
-        $this->get(route('admin.payments.index'))->assertOk()->assertSee('Active: customers pay with this')->assertDontSee('secret_456');
+        $this->get(route('admin.payments.index'))->assertOk()
+            ->assertSee('Active: customers pay with this')
+            ->assertDontSee('key_123')
+            ->assertDontSee('whsec_456');
         $this->actingAs(User::factory()->create())->get(route('admin.payments.index'))->assertForbidden();
     }
 
@@ -69,10 +95,13 @@ class SonicPesaTest extends TestCase
         [$customer] = $this->customerWithPackage();
 
         Http::fake([
-            'api.sonicpesa.com/api/v1/payment/create_order' => Http::response(['status' => 'success', 'data' => ['order_id' => 'sp_abc', 'status' => 'PENDING']]),
-            'api.sonicpesa.com/api/v1/payment/order_status' => Http::sequence()
-                ->push(['status' => 'success', 'data' => ['order_id' => 'sp_abc', 'payment_status' => 'PENDING', 'amount' => 3500]])
-                ->push(['status' => 'success', 'data' => ['order_id' => 'sp_abc', 'payment_status' => 'SUCCESS', 'amount' => 3500, 'transid' => 'TXN987']]),
+            '*/gateway.payment.collect' => Http::response([
+                'data' => ['id' => 'txn_1', 'reference' => 'order-1', 'status' => 'sent', 'amount' => '3500.00', 'currency' => 'TZS', 'next_url' => ''],
+                'request_id' => 'req_1',
+            ]),
+            '*/gateway.payment.check' => Http::sequence()
+                ->push(['data' => ['id' => 'txn_1', 'reference' => 'order-1', 'status' => 'sent', 'amount' => '3500.00']])
+                ->push(['data' => ['id' => 'txn_1', 'reference' => 'order-1', 'status' => 'succeeded', 'amount' => '3500.00', 'payment' => 'pay_987']]),
         ]);
 
         $this->get(route('subscriptions.checkout', $this->package))->assertSee('Mobile number');
@@ -80,45 +109,92 @@ class SonicPesaTest extends TestCase
 
         $order = Order::firstOrFail();
         $response->assertRedirect(route('orders.show', $order));
-        $this->assertSame('sp_abc', $order->gateway_order_id);
+        $this->assertSame($order->reference, $order->gateway_order_id);
         $this->assertTrue($order->isPending());
-        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/payment/create_order')
-            && $r->header('X-API-KEY') === ['key_123'] && $r->header('X-API-SECRET') === ['secret_456']
-            && $r['buyer_phone'] === '255712345678' && $r['amount'] === 3500 && $r['currency'] === 'TZS'
-            && $r['buyer_email'] === 'amani@example.com');
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/api/v1/gateway/gateway.payment.collect')
+            && $r->hasHeader('Authorization', 'Key key_123')
+            && $r->hasHeader('Siliconie-Container', 'biz_1')
+            && $r['reference'] === $order->reference
+            && $r['amount'] === '3500'
+            && $r['currency'] === 'TZS'
+            && $r['phone'] === '255712345678'
+            && $r['description'] === 'MovieChimbo order '.$order->reference
+            && ! isset($r['method']));
 
         // First poll: still waiting. Second (after the 5s throttle): paid.
         $this->getJson(route('orders.status', $order))->assertJson(['status' => 'pending']);
         $this->travel(6)->seconds();
         $this->getJson(route('orders.status', $order))->assertJson(['status' => 'paid']);
 
-        $this->assertSame('TXN987', $order->fresh()->payment_reference);
+        $this->assertSame('pay_987', $order->fresh()->payment_reference);
         $this->assertTrue($customer->hasActiveSubscription());
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/api/v1/gateway/gateway.payment.check')
+            && $r['reference'] === $order->reference);
     }
 
-    public function test_signed_webhook_marks_order_paid_and_forged_one_is_rejected(): void
+    public function test_card_checkout_redirects_to_hosted_page_and_stores_reference(): void
+    {
+        $this->configure(settings: ['card_enabled' => '1']);
+        [$customer] = $this->customerWithPackage();
+        Http::fake(['*/gateway.payment.collect' => Http::response([
+            'data' => ['id' => 'txn_card', 'reference' => 'order-card', 'status' => 'sent', 'amount' => '3500.00',
+                'currency' => 'TZS', 'next_url' => 'https://checkout.sonicpesa.com/c/abc'],
+        ])]);
+
+        $this->get(route('subscriptions.checkout', $this->package))->assertSee('Card');
+        $response = $this->post(route('subscriptions.store', $this->package), ['phone' => '0712 345 678', 'method' => 'card']);
+
+        $order = Order::firstOrFail();
+        $response->assertRedirect('https://checkout.sonicpesa.com/c/abc');
+        $this->assertSame($order->reference, $order->gateway_order_id);
+        $this->assertTrue($order->isPending());
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/api/v1/gateway/gateway.payment.collect')
+            && $r['method'] === 'card'
+            && $r['email'] === 'amani@example.com'
+            && $r['phone'] === '255712345678'
+            && $r['payer'] === ['name' => 'Amani']
+            && $r['return_url'] === route('orders.show', $order)
+            && $r['amount'] === '3500');
+        $this->assertFalse($customer->hasActiveSubscription());
+    }
+
+    public function test_signed_webhook_marks_order_paid_and_forged_or_stale_ones_are_rejected(): void
     {
         $this->configure();
         [$customer] = $this->customerWithPackage();
-        Http::fake(['*/payment/create_order' => Http::response(['status' => 'success', 'data' => ['order_id' => 'sp_hook']])]);
+        Http::fake(['*/gateway.payment.collect' => Http::response(['data' => ['status' => 'sent', 'amount' => '3500.00']])]);
         $this->post(route('subscriptions.store', $this->package), ['phone' => '255712345678']);
         $order = Order::firstOrFail();
 
-        $body = json_encode(['event' => 'payment.success', 'order_id' => 'sp_hook', 'amount' => 3500, 'currency' => 'TZS', 'status' => 'SUCCESS', 'transid' => 'TXN555']);
-        $send = fn (string $sig, string $payload) => $this->call('POST', route('payments.webhook', 'sonicpesa'), [], [], [],
-            ['CONTENT_TYPE' => 'application/json', 'HTTP_X_SONICPESA_SIGNATURE' => $sig], $payload);
+        $payload = [
+            'id' => 'evt_555',
+            'event' => 'payment.succeeded',
+            'created_at' => '2026-12-23T09:14:25Z',
+            'transaction' => [
+                'id' => 'txn_1',
+                'reference' => $order->reference,
+                'kind' => 'collect',
+                'status' => 'succeeded',
+                'amount' => '3500.00',
+                'currency' => 'TZS',
+                'payment' => 'pay_555',
+            ],
+        ];
 
-        $send('forged', $body)->assertStatus(401);
+        $this->webhook($payload, secret: 'wrong')->assertStatus(401);
+        $this->webhook($payload, signature: 't='.now()->timestamp.',v1=forged')->assertStatus(401);
+        $this->webhook($payload, timestamp: now()->timestamp - 301)->assertStatus(401);
         $this->assertTrue($order->fresh()->isPending());
 
         // Underpaying is refused even with a valid signature.
-        $cheap = str_replace('"amount":3500', '"amount":100', $body);
-        $send(hash_hmac('sha256', $cheap, 'secret_456'), $cheap)->assertOk();
+        $cheap = $payload;
+        $cheap['transaction']['amount'] = '100.00';
+        $this->webhook($cheap)->assertOk();
         $this->assertSame(Order::FAILED, $order->fresh()->status);
         $order->update(['status' => Order::PENDING]);
 
-        $send(hash_hmac('sha256', $body, 'secret_456'), $body)->assertOk()->assertJson(['status' => 'paid']);
-        $this->assertSame('TXN555', $order->fresh()->payment_reference);
+        $this->webhook($payload)->assertOk()->assertJson(['status' => 'paid']);
+        $this->assertSame('pay_555', $order->fresh()->payment_reference);
         $this->assertTrue($customer->hasActiveSubscription());
     }
 
@@ -127,7 +203,9 @@ class SonicPesaTest extends TestCase
         $this->configure();
         [$customer] = $this->customerWithPackage();
 
-        Http::fake(['*/payment/create_order' => Http::response(['status' => 'error', 'message' => 'Invalid phone number'], 400)]);
+        Http::fake(['*/gateway.payment.collect' => Http::response([
+            'error' => ['code' => 'invalid', 'status' => 422, 'message' => 'Invalid phone number'],
+        ], 422)]);
         $this->from(route('subscriptions.checkout', $this->package))->post(route('subscriptions.store', $this->package), ['phone' => '0712345678'])
             ->assertRedirect(route('subscriptions.checkout', $this->package))->assertSessionHasErrors(['payment' => 'Invalid phone number']);
         $this->assertSame(Order::FAILED, Order::first()->status);

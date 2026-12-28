@@ -10,16 +10,23 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * SonicPesa (https://sonicpesa.com/docs), API v1.
+ * SonicPesa Gateway API (https://sonicpesa.com/docs).
  *
- * Mobile money: POST /payment/create_order sends a USSD push; the customer approves with their PIN.
- * Card: POST /payment/create_card_order returns a hosted payment_url.
- * The result arrives by webhook (X-SonicPesa-Signature = HMAC-SHA256 of the raw body with the secret key)
- * and can also be polled with POST /payment/order_status.
+ * Every call posts JSON to /api/v1/gateway/<operation> with:
+ *   Authorization: Key <API key>
+ *   Siliconie-Container: <Business ID>
+ *
+ * Mobile money: gateway.payment.collect sends a USSD push.
+ * Card: gateway.payment.collect with method=card returns next_url (hosted checkout).
+ * Status: gateway.payment.check by our order reference.
+ * Callbacks: payment.succeeded / payment.failed, signed with X-Siliconie-Signature:
+ *   t=<unix>,v1=HMAC-SHA256(secret, "<t>.<raw body>"), timestamp within 5 minutes.
  */
 class SonicPesaGateway extends Gateway
 {
-    private const BASE_URL = 'https://api.sonicpesa.com/api/v1';
+    private const BASE_URL = 'https://api.sonicpesa.com/api/v1/gateway';
+
+    private const CALLBACK_TOLERANCE_SECONDS = 300;
 
     public function name(): string
     {
@@ -39,8 +46,9 @@ class SonicPesaGateway extends Gateway
     public function settingsFields(): array
     {
         return [
-            'api_key' => ['label' => 'Public key', 'type' => 'text', 'required' => true, 'help' => 'SonicPesa dashboard → API Settings → Public key.'],
-            'api_secret' => ['label' => 'Secret key', 'type' => 'secret', 'required' => true, 'help' => 'SonicPesa dashboard → API Settings → Secret key. Also used to verify webhook signatures.'],
+            'api_key' => ['label' => 'API key', 'type' => 'secret', 'required' => true, 'help' => 'SonicPesa app → Developers → New key. Shown once, keep it on your server.'],
+            'business_id' => ['label' => 'Business ID', 'type' => 'text', 'required' => true, 'help' => 'SonicPesa app → Developers → Business ID. Sent with every API call.'],
+            'webhook_secret' => ['label' => 'Webhook signing secret', 'type' => 'secret', 'required' => true, 'help' => 'SonicPesa app → Webhooks → signing secret. Used to verify X-Siliconie-Signature.'],
             'card_enabled' => ['label' => 'Offer card payments (Visa/Mastercard)', 'type' => 'checkbox'],
         ];
     }
@@ -69,127 +77,203 @@ class SonicPesaGateway extends Gateway
     public function charge(Order $order, Request $request): PaymentResult
     {
         $card = $request->input('method') === 'card' && $this->cardEnabled();
+        $phone = self::tanzanianPhone((string) $request->input('phone'));
         $user = $order->user;
 
         $payload = [
-            'buyer_email' => $user->email,
-            'buyer_name' => $user->name,
-            'buyer_phone' => self::tanzanianPhone($request->input('phone')),
+            'reference' => $order->reference,
             'amount' => $this->amount($order),
             'currency' => $order->currency,
+            'description' => 'MovieChimbo order '.$order->reference,
         ];
+
         if ($card) {
-            $payload += ['redirect_url' => route('orders.show', $order), 'billing_country' => 'TZ'];
+            $payload += [
+                'method' => 'card',
+                'email' => $user->email,
+                'phone' => $phone,
+                'payer' => ['name' => $user->name],
+                'return_url' => route('orders.show', $order),
+            ];
+        } else {
+            $payload['phone'] = $phone;
         }
 
-        $response = $this->post($card ? '/payment/create_card_order' : '/payment/create_order', $payload);
+        $response = $this->post('gateway.payment.collect', $payload);
         if ($response instanceof PaymentResult) {
             return $response;
         }
 
+        if ($error = $this->errorMessage($response)) {
+            return PaymentResult::failed($error);
+        }
+
         $data = $response['data'] ?? [];
-        if (($response['status'] ?? null) !== 'success' || empty($data['order_id'])) {
-            return PaymentResult::failed($response['message'] ?? 'The payment could not be started. Please try again.');
+        if (! is_array($data) || empty($data['status'])) {
+            return PaymentResult::failed('Unexpected response from the payment provider.');
+        }
+
+        if (in_array($data['status'], ['succeeded', 'failed', 'expired'], true)) {
+            return $this->toResult($data['status'], $data, $order);
         }
 
         if ($card) {
-            return empty($data['payment_url'])
+            return empty($data['next_url'])
                 ? PaymentResult::failed('The card checkout could not be opened. Please try again.')
-                : PaymentResult::pending($data['order_id'], null, $data['payment_url']);
+                : PaymentResult::pending($order->reference, null, $data['next_url']);
         }
 
-        return PaymentResult::pending($data['order_id'], 'We sent a payment prompt to '.$payload['buyer_phone'].'. Enter your mobile money PIN to approve it.');
+        return PaymentResult::pending($order->reference, 'We sent a payment prompt to '.$phone.'. Enter your mobile money PIN to approve it.');
     }
 
     public function status(Order $order): ?PaymentResult
     {
-        if (! $order->gateway_order_id) {
+        if (! $order->reference) {
             return null;
         }
 
-        $response = $this->post('/payment/order_status', ['order_id' => $order->gateway_order_id]);
-        if ($response instanceof PaymentResult || ($response['status'] ?? null) !== 'success') {
+        $response = $this->post('gateway.payment.check', ['reference' => $order->reference]);
+        if ($response instanceof PaymentResult || $this->errorMessage($response)) {
             return null; // unknown right now; try again later
         }
 
         $data = $response['data'] ?? [];
+        if (! is_array($data) || empty($data['status'])) {
+            return null;
+        }
 
-        return $this->toResult($data['payment_status'] ?? null, $data['transid'] ?? null, $order->gateway_order_id, $data['amount'] ?? null, $order);
+        return $this->toResult($data['status'], $data, $order);
     }
 
     public function parseWebhook(Request $request): ?array
     {
-        $secret = (string) $this->setting('api_secret');
-        $expected = hash_hmac('sha256', $request->getContent(), $secret);
-        if ($secret === '' || ! hash_equals($expected, (string) $request->header('X-SonicPesa-Signature'))) {
+        if (! $this->validSignature($request)) {
             return null;
         }
 
         $payload = $request->json()->all();
-        if (! str_starts_with((string) ($payload['event'] ?? ''), 'payment.') || empty($payload['order_id'])) {
-            return null; // payout events etc. are not ours to handle here
+        $event = (string) ($payload['event'] ?? '');
+        $transaction = $payload['transaction'] ?? null;
+
+        if (! in_array($event, ['payment.succeeded', 'payment.failed'], true)
+            || ! is_array($transaction)
+            || empty($transaction['reference'])
+            || empty($transaction['status'])) {
+            return null;
         }
 
         return [
-            'gateway_order_id' => $payload['order_id'],
-            'amount' => $payload['amount'] ?? null,
-            'result' => $this->toResult($payload['status'] ?? null, $payload['transid'] ?? null, $payload['order_id']),
+            'gateway_order_id' => $transaction['reference'],
+            'amount' => $transaction['amount'] ?? null,
+            'result' => $this->toResult($transaction['status'], $transaction),
         ];
     }
 
-    /** SUCCESS / PENDING / CANCELLED / REJECTED -> our result. */
-    private function toResult(?string $status, ?string $transid, string $gatewayOrderId, $amount = null, ?Order $order = null): PaymentResult
+    /** Verify X-Siliconie-Signature: t=<unix>,v1=HMAC-SHA256(secret, "<t>.<raw body>"). */
+    private function validSignature(Request $request): bool
     {
-        if ($status === 'SUCCESS' && $order && ! $this->amountCovers($order, $amount)) {
-            Log::warning('SonicPesa paid less than the order total', ['order' => $order->reference, 'amount' => $amount]);
-
-            return PaymentResult::failed('The amount paid did not match the order total.');
+        $secret = (string) $this->setting('webhook_secret');
+        $header = (string) $request->header('X-Siliconie-Signature');
+        if ($secret === '' || $header === '') {
+            return false;
         }
 
-        return match ($status) {
-            'SUCCESS' => PaymentResult::paid($transid ?: $gatewayOrderId, $gatewayOrderId),
-            'CANCELLED' => PaymentResult::failed('The payment was cancelled.'),
-            'REJECTED' => PaymentResult::failed('The payment was declined.'),
-            default => PaymentResult::pending($gatewayOrderId),
-        };
+        $parts = [];
+        foreach (explode(',', $header) as $part) {
+            [$key, $value] = array_pad(explode('=', trim($part), 2), 2, null);
+            if ($key !== null && $value !== null) {
+                $parts[trim($key)] = trim($value);
+            }
+        }
+
+        $timestamp = $parts['t'] ?? '';
+        $signature = $parts['v1'] ?? '';
+        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) >= self::CALLBACK_TOLERANCE_SECONDS || $signature === '') {
+            return false;
+        }
+
+        $expected = hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $secret);
+
+        return hash_equals($expected, $signature);
+    }
+
+    /** pending/sent -> waiting; succeeded -> paid; failed/expired -> failed. */
+    private function toResult(string $status, array $data, ?Order $order = null): PaymentResult
+    {
+        if ($status === 'succeeded') {
+            if ($order && ! $this->amountCovers($order, $data['amount'] ?? null)) {
+                Log::warning('SonicPesa paid less than the order total', ['order' => $order->reference, 'amount' => $data['amount'] ?? null]);
+
+                return PaymentResult::failed('The amount paid did not match the order total.');
+            }
+
+            return PaymentResult::paid(
+                $data['payment'] ?? $data['id'] ?? $order?->reference,
+                $order?->reference ?? ($data['reference'] ?? null),
+            );
+        }
+
+        if (in_array($status, ['failed', 'expired'], true)) {
+            return PaymentResult::failed(
+                ($data['detail'] ?? '') ?: ($status === 'expired' ? 'The payment expired.' : 'The payment did not go through.'),
+            );
+        }
+
+        return PaymentResult::pending($order?->reference ?? ($data['reference'] ?? null));
     }
 
     public function amountCovers(Order $order, int|float|string|null $amount): bool
     {
-        return $amount === null || (float) $amount >= $this->amount($order);
+        return $amount !== null && (float) $amount >= (float) $this->amount($order);
     }
 
-    /** Orders store minor units; SonicPesa takes whole shillings. */
-    public function amount(Order $order): int|float
+    /** Orders store minor units; SonicPesa takes shillings as text. */
+    public function amount(Order $order): string
     {
         $amount = $order->total_cents / 100;
 
-        return $order->currency === 'TZS' ? (int) round($amount) : $amount;
+        return $order->currency === 'TZS'
+            ? (string) (int) round($amount)
+            : number_format($amount, 2, '.', '');
     }
 
     /** @return array<string, mixed>|PaymentResult decoded JSON, or a failed result if SonicPesa can't be reached */
-    private function post(string $path, array $payload): array|PaymentResult
+    private function post(string $operation, array $payload): array|PaymentResult
     {
         try {
-            $response = $this->http()->post(self::BASE_URL.$path, $payload);
+            $response = $this->http()->post(self::BASE_URL.'/'.$operation, $payload);
         } catch (ConnectionException $e) {
-            Log::error('SonicPesa unreachable', ['path' => $path, 'error' => $e->getMessage()]);
+            Log::error('SonicPesa unreachable', ['operation' => $operation, 'error' => $e->getMessage()]);
 
             return PaymentResult::failed("We couldn't reach the payment provider. Please try again in a moment.");
         }
 
         if ($response->failed()) {
-            Log::warning('SonicPesa error', ['path' => $path, 'status' => $response->status(), 'body' => $response->json() ?? $response->body()]);
+            Log::warning('SonicPesa error', ['operation' => $operation, 'status' => $response->status(), 'body' => $response->json() ?? $response->body()]);
         }
 
-        return $response->json() ?? ['status' => 'error', 'message' => 'Unexpected response from the payment provider.'];
+        return $response->json() ?? ['error' => ['message' => 'Unexpected response from the payment provider.']];
+    }
+
+    private function errorMessage(array $response): ?string
+    {
+        $error = $response['error'] ?? null;
+        if (is_array($error)) {
+            return $error['message'] ?? 'The payment could not be started. Please try again.';
+        }
+
+        if (($response['status'] ?? null) === 'error') {
+            return $response['message'] ?? 'The payment could not be started. Please try again.';
+        }
+
+        return null;
     }
 
     private function http(): PendingRequest
     {
         return Http::acceptJson()->asJson()->timeout(30)->withHeaders([
-            'X-API-KEY' => (string) $this->setting('api_key'),
-            'X-API-SECRET' => (string) $this->setting('api_secret'),
+            'Authorization' => 'Key '.$this->setting('api_key'),
+            'Siliconie-Container' => (string) $this->setting('business_id'),
         ]);
     }
 }

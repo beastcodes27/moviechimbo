@@ -37,8 +37,9 @@ return [
 
     // Optional fallbacks; values saved in Admin → Payments take priority.
     'sonicpesa' => [
-        'api_key' => env('SONICPESA_API_KEY'),
-        'api_secret' => env('SONICPESA_API_SECRET'),
+        'api_key' => env('SONICPESA_KEY', env('SONICPESA_API_KEY')),
+        'business_id' => env('SONICPESA_BUSINESS'),
+        'webhook_secret' => env('SONICPESA_WEBHOOK_SECRET'),
     ],
 
     'fimipay' => [
