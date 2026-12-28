@@ -71,6 +71,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('movies/{movie}/episodes/bulk', [Admin\EpisodeController::class, 'bulk'])->name('movies.episodes.bulk');
     Route::resource('movies.episodes', Admin\EpisodeController::class)->except(['create', 'show'])->scoped();
     Route::resource('packages', Admin\SubscriptionPackageController::class)->except('show');
+    Route::get('subscriptions', [Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
     Route::resource('withdrawals', Admin\WithdrawalController::class)->only(['index', 'store', 'destroy']);

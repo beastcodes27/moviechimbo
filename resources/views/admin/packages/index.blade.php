@@ -24,7 +24,10 @@
                         </td>
                         <td class="px-4 py-3">{{ $package->price }}</td>
                         <td class="px-4 py-3">{{ $package->duration }}</td>
-                        <td class="px-4 py-3">{{ $package->active_subscriptions_count }} active <span class="text-zinc-500">/ {{ $package->subscriptions_count }} total</span></td>
+                        <td class="px-4 py-3">
+                            <a href="{{ route('admin.subscriptions.index', ['package' => $package->id, 'status' => 'active']) }}" class="text-emerald-300 hover:underline">{{ $package->active_subscriptions_count }} active</a>
+                            <span class="text-zinc-500">/ <a href="{{ route('admin.subscriptions.index', ['package' => $package->id]) }}" class="hover:text-brand-300">{{ $package->subscriptions_count }} total</a></span>
+                        </td>
                         <td class="px-4 py-3">
                             @if($package->is_active)
                                 <span class="badge bg-emerald-500/10 text-emerald-300 ring-emerald-500/30">Live</span>
