@@ -6,11 +6,12 @@
 
     <x-admin-balance :available="$availableCents" :collected="$collectedCents" :withdrawn="$withdrawnCents" manage class="mt-6" />
 
-    <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
+    <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         @foreach([
             ['Last 30 days', \App\Support\Money::format($revenue30Cents), null],
             ['Paid orders', number_format($ordersCount), route('admin.orders.index', ['status' => 'paid'])],
             ['Customers', number_format($customersCount), route('admin.users.index')],
+            ['Active subscribers', number_format($activeSubscribers), route('admin.subscriptions.index', ['status' => 'active'])],
         ] as [$label, $value, $href])
             <{{ $href ? 'a' : 'div' }} @if($href) href="{{ $href }}" @endif class="card block p-5 {{ $href ? 'transition hover:ring-white/20' : '' }}">
                 <div class="text-sm text-zinc-400">{{ $label }} @if($href)<span class="text-zinc-600">→</span>@endif</div>

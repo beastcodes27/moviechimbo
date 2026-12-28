@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Movie;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Support\Balance;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ class DashboardController extends Controller
             'revenue30Cents' => (clone $paid)->where('paid_at', '>=', now()->subDays(30))->sum('total_cents'),
             'ordersCount' => (clone $paid)->count(),
             'customersCount' => User::where('is_admin', false)->count(),
+            'activeSubscribers' => Subscription::where('ends_at', '>', now())->distinct()->count('user_id'),
             'moviesCount' => Movie::count(),
             'topMovies' => OrderItem::query()
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')

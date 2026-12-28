@@ -85,4 +85,23 @@ class AdminSubscriptionTest extends TestCase
             ->assertOk()
             ->assertSee('admin/subscriptions?package='.$monthly->id, false);
     }
+
+    public function test_dashboard_shows_active_subscriber_count(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        foreach ([now()->addDays(5), now()->addDays(20), now()->subDay()] as $endsAt) {
+            User::factory()->create()->subscriptions()->create([
+                'package_name' => 'Monthly Pass',
+                'starts_at' => $endsAt->copy()->subDays(30),
+                'ends_at' => $endsAt,
+            ]);
+        }
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertViewHas('activeSubscribers', 2)
+            ->assertSee('Active subscribers')
+            ->assertSee('admin/subscriptions?status=active', false);
+    }
 }
