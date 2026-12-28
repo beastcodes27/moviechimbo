@@ -4,9 +4,9 @@ A Laravel 13 store for selling digital movies: customers browse, buy once, and s
 
 ## Features
 
-- **Storefront:** home page with featured/new/best-selling rows, browse with search, genre filter and sorting, movie pages with YouTube trailers and related titles
-- **Cart & checkout:** session cart (one copy per movie, owned movies skipped), prices always read from the database
-- **Library:** buyers stream (with seeking) or download; video files live on the private disk and are served only after an ownership check
+- **Storefront:** home page with featured/new/most-watched rows, browse with search, genre filter and sorting, movie pages with YouTube trailers and related titles
+- **Packages:** no single-title sales; customers buy a time-limited package (set up by the admin) that unlocks every published movie and series, and package prices are always read from the database
+- **Library:** viewers with an active package stream (with seeking) or download; video files live on the private disk and are served only after an access check. Admins can watch everything
 - **Orders:** history and receipts for customers
 - **Admin** (`/admin`): sales dashboard, movie CRUD with poster and video upload, genres, orders. Deleting a movie someone bought unpublishes it instead, so buyers keep access.
 - **Payments:** several gateways; an admin picks the active one under **Admin → Payments**. Ships with SonicPesa and FimiPay (mobile money USSD push + optional cards/bank) and a demo gateway (no real charges; card numbers ending in `0002` are declined).
@@ -34,10 +34,9 @@ To import the public NetAfrica movies/series catalog (Google Drive links):
 php artisan catalog:import-drive
 ```
 
-Each title is created as a published movie or series (with its episodes) and priced at TSh 3,500 by default. Thumbnails are downloaded from Google Drive into public posters automatically, including for existing titles that don't have a poster yet; posters uploaded by an admin are kept. Useful options:
+Each title is created as a published movie or series (with its episodes) that every package can stream. Thumbnails are downloaded from Google Drive automatically: a poster for each movie, and a still for every episode (the first episode's still doubles as the series poster). Re-running fills in whatever is still missing, including for titles imported earlier; posters uploaded by an admin are kept. Useful options:
 
 ```bash
-php artisan catalog:import-drive --price=5000
 php artisan catalog:import-drive --file=/path/to/catalog.md
 php artisan catalog:import-drive --url=https://example.com/catalog.md
 php artisan catalog:import-drive --no-thumbnails
@@ -61,7 +60,7 @@ For large video uploads, raise PHP's `upload_max_filesize` and `post_max_size`.
 
 Admins enter each gateway's credentials (stored encrypted) and choose which one checkout uses under **Admin → Payments**.
 
-**SonicPesa:** enter the API key and secret from the SonicPesa dashboard (API Settings), then set the webhook URL shown on the admin page (`/payments/webhook/sonicpesa`) in the SonicPesa dashboard. Mobile money payments send a USSD prompt; the order page waits and updates itself (it also checks `order_status` directly, so a slow webhook doesn't leave customers stuck). Webhooks are verified with `X-SonicPesa-Signature` (HMAC-SHA256 of the body with the API secret), and amounts below the order total are refused.
+**SonicPesa:** enter the public key and secret key from the SonicPesa dashboard (API Settings), then set the webhook URL shown on the admin page (`/payments/webhook/sonicpesa`) in the SonicPesa dashboard. Mobile money payments send a USSD prompt; the order page waits and updates itself (it also checks `order_status` directly, so a slow webhook doesn't leave customers stuck). Webhooks are verified with `X-SonicPesa-Signature` (HMAC-SHA256 of the body with the secret key), and amounts below the order total are refused.
 
 **FimiPay:** enter the secret key (`sk_test_…` simulates payments with no money moving; pick the simulated outcome on the same page, or use `sk_live_…` for real payments) and the webhook secret from Dashboard → Settings → Webhooks, where you also set the URL `/payments/webhook/fimipay`. Our order reference is sent as FimiPay's `order_id`. FimiPay can complete a payment after reporting it cancelled; such late payments are still delivered (by webhook, and the order page re-checks failed orders for 2 hours).
 
