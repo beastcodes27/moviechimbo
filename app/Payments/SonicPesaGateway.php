@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  *
  * Mobile money: POST /payment/create_order sends a USSD push; the customer approves with their PIN.
  * Card: POST /payment/create_card_order returns a hosted payment_url.
- * The result arrives by webhook (X-SonicPesa-Signature = HMAC-SHA256 of the raw body with the API secret)
+ * The result arrives by webhook (X-SonicPesa-Signature = HMAC-SHA256 of the raw body with the secret key)
  * and can also be polled with POST /payment/order_status.
  */
 class SonicPesaGateway extends Gateway
@@ -39,8 +39,8 @@ class SonicPesaGateway extends Gateway
     public function settingsFields(): array
     {
         return [
-            'api_key' => ['label' => 'API key', 'type' => 'text', 'required' => true, 'help' => 'Merchant dashboard → API Settings.'],
-            'api_secret' => ['label' => 'API secret', 'type' => 'secret', 'required' => true, 'help' => 'Also used to verify webhook signatures.'],
+            'api_key' => ['label' => 'Public key', 'type' => 'text', 'required' => true, 'help' => 'SonicPesa dashboard → API Settings → Public key.'],
+            'api_secret' => ['label' => 'Secret key', 'type' => 'secret', 'required' => true, 'help' => 'SonicPesa dashboard → API Settings → Secret key. Also used to verify webhook signatures.'],
             'card_enabled' => ['label' => 'Offer card payments (Visa/Mastercard)', 'type' => 'checkbox'],
         ];
     }

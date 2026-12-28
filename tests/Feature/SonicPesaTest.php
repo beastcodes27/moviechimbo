@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\Movie;
 use App\Models\Order;
 use App\Models\PaymentGatewayConfig;
+use App\Models\SubscriptionPackage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +15,8 @@ class SonicPesaTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
+    private SubscriptionPackage $package;
 
     protected function setUp(): void
     {
@@ -33,14 +35,14 @@ class SonicPesaTest extends TestCase
         }
     }
 
-    /** Puts a TSh 3,500 movie in a fresh customer's cart and returns [customer, movie]. */
-    private function customerWithCart(): array
+    /** A fresh signed-in customer about to buy a TSh 3,500 weekly package; returns [customer, package]. */
+    private function customerWithPackage(): array
     {
         $customer = User::factory()->create(['email' => 'amani@example.com', 'name' => 'Amani']);
-        $movie = Movie::factory()->create(['price_cents' => 350000]);
-        $this->actingAs($customer)->post(route('cart.store', $movie));
+        $this->package = SubscriptionPackage::create(['name' => 'Weekly', 'price_cents' => 350000, 'duration_days' => 7, 'is_active' => true]);
+        $this->actingAs($customer);
 
-        return [$customer, $movie];
+        return [$customer, $this->package];
     }
 
     public function test_admin_must_fill_settings_before_activating_and_secret_is_kept_encrypted(): void
@@ -64,7 +66,7 @@ class SonicPesaTest extends TestCase
     public function test_mobile_money_checkout_sends_ussd_push_and_completes_on_status_check(): void
     {
         $this->configure();
-        [$customer, $movie] = $this->customerWithCart();
+        [$customer] = $this->customerWithPackage();
 
         Http::fake([
             'api.sonicpesa.com/api/v1/payment/create_order' => Http::response(['status' => 'success', 'data' => ['order_id' => 'sp_abc', 'status' => 'PENDING']]),
@@ -73,8 +75,8 @@ class SonicPesaTest extends TestCase
                 ->push(['status' => 'success', 'data' => ['order_id' => 'sp_abc', 'payment_status' => 'SUCCESS', 'amount' => 3500, 'transid' => 'TXN987']]),
         ]);
 
-        $this->get(route('checkout.create'))->assertSee('Mobile number');
-        $response = $this->post(route('checkout.store'), ['phone' => '0712 345 678']);
+        $this->get(route('subscriptions.checkout', $this->package))->assertSee('Mobile number');
+        $response = $this->post(route('subscriptions.store', $this->package), ['phone' => '0712 345 678']);
 
         $order = Order::firstOrFail();
         $response->assertRedirect(route('orders.show', $order));
@@ -91,16 +93,15 @@ class SonicPesaTest extends TestCase
         $this->getJson(route('orders.status', $order))->assertJson(['status' => 'paid']);
 
         $this->assertSame('TXN987', $order->fresh()->payment_reference);
-        $this->assertTrue($customer->owns($movie));
-        $this->get(route('cart.index'))->assertSee('Your cart is empty');
+        $this->assertTrue($customer->hasActiveSubscription());
     }
 
     public function test_signed_webhook_marks_order_paid_and_forged_one_is_rejected(): void
     {
         $this->configure();
-        [$customer, $movie] = $this->customerWithCart();
+        [$customer] = $this->customerWithPackage();
         Http::fake(['*/payment/create_order' => Http::response(['status' => 'success', 'data' => ['order_id' => 'sp_hook']])]);
-        $this->post(route('checkout.store'), ['phone' => '255712345678']);
+        $this->post(route('subscriptions.store', $this->package), ['phone' => '255712345678']);
         $order = Order::firstOrFail();
 
         $body = json_encode(['event' => 'payment.success', 'order_id' => 'sp_hook', 'amount' => 3500, 'currency' => 'TZS', 'status' => 'SUCCESS', 'transid' => 'TXN555']);
@@ -118,28 +119,28 @@ class SonicPesaTest extends TestCase
 
         $send(hash_hmac('sha256', $body, 'secret_456'), $body)->assertOk()->assertJson(['status' => 'paid']);
         $this->assertSame('TXN555', $order->fresh()->payment_reference);
-        $this->assertTrue($customer->owns($movie));
+        $this->assertTrue($customer->hasActiveSubscription());
     }
 
     public function test_rejected_or_unreachable_payments_do_not_grant_access(): void
     {
         $this->configure();
-        [$customer, $movie] = $this->customerWithCart();
+        [$customer] = $this->customerWithPackage();
 
         Http::fake(['*/payment/create_order' => Http::response(['status' => 'error', 'message' => 'Invalid phone number'], 400)]);
-        $this->from(route('checkout.create'))->post(route('checkout.store'), ['phone' => '0712345678'])
-            ->assertRedirect(route('checkout.create'))->assertSessionHasErrors(['payment' => 'Invalid phone number']);
+        $this->from(route('subscriptions.checkout', $this->package))->post(route('subscriptions.store', $this->package), ['phone' => '0712345678'])
+            ->assertRedirect(route('subscriptions.checkout', $this->package))->assertSessionHasErrors(['payment' => 'Invalid phone number']);
         $this->assertSame(Order::FAILED, Order::first()->status);
 
-        $this->post(route('checkout.store'), ['phone' => '12345'])->assertSessionHasErrors('phone');
-        $this->assertFalse($customer->owns($movie));
+        $this->post(route('subscriptions.store', $this->package), ['phone' => '12345'])->assertSessionHasErrors('phone');
+        $this->assertFalse($customer->hasActiveSubscription());
     }
 
     public function test_checkout_keeps_using_demo_until_another_gateway_is_activated(): void
     {
         $this->configure(activate: false);
-        $this->customerWithCart();
+        $this->customerWithPackage();
 
-        $this->get(route('checkout.create'))->assertSee('Demo mode')->assertDontSee('Mobile number');
+        $this->get(route('subscriptions.checkout', $this->package))->assertSee('Demo mode')->assertDontSee('Mobile number');
     }
 }
