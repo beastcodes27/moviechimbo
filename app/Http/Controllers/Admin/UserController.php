@@ -78,6 +78,7 @@ class UserController extends Controller
             'paidOrders' => (clone $paid)->count(),
             'orders' => $user->orders()->withCount('items')->latest()->take(20)->get(),
             'library' => $user->library()->orderByPivot('created_at', 'desc')->get(),
+            'subscription' => $user->activeSubscription(),
         ]);
     }
 

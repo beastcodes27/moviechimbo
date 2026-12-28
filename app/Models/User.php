@@ -34,16 +34,36 @@ class User extends Authenticatable
         return $this->hasMany(Order::class);
     }
 
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
     /** Movies this user owns. */
     public function library(): BelongsToMany
     {
         return $this->belongsToMany(Movie::class, 'purchases')->withTimestamps()->withPivot('order_id');
     }
 
-    /** Buyers can watch what they bought; admins can watch every movie. */
+    public function activeSubscription(): ?Subscription
+    {
+        return $this->subscriptions()
+            ->where('ends_at', '>', now())
+            ->orderByDesc('ends_at')
+            ->first();
+    }
+
+    public function hasActiveSubscription(): bool
+    {
+        return $this->subscriptions()->where('ends_at', '>', now())->exists();
+    }
+
+    /** Buyers can watch what they bought, subscribers every published title, admins everything. */
     public function canWatch(Movie $movie): bool
     {
-        return $this->is_admin || $this->owns($movie);
+        return $this->is_admin
+            || $this->owns($movie)
+            || ($movie->is_published && $this->hasActiveSubscription());
     }
 
     public function owns(Movie $movie): bool

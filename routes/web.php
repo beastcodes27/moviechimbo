@@ -8,7 +8,10 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MovieController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\SubscriptionController;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
 // Storefront
@@ -17,14 +20,16 @@ Route::get('/movies', [MovieController::class, 'index'])->name('movies.index');
 Route::get('/ranking', RankingController::class)->name('ranking');
 Route::get('/movies/{movie}', [MovieController::class, 'show'])->name('movies.show');
 
+Route::get('/packages', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/{movie}', [CartController::class, 'store'])->name('cart.store');
 Route::delete('/cart/{movie}', [CartController::class, 'destroy'])->name('cart.destroy');
 
 // Payment provider callbacks (no session, no CSRF: each gateway verifies the signature)
-Route::post('/payments/webhook/{gateway}', App\Http\Controllers\PaymentWebhookController::class)
+Route::post('/payments/webhook/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')
-    ->withoutMiddleware([Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class])
+    ->withoutMiddleware([ValidateCsrfToken::class])
     ->name('payments.webhook');
 
 // Auth
@@ -40,6 +45,9 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware('auth')->group(function () {
     Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
     Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+
+    Route::get('/packages/{package}/checkout', [SubscriptionController::class, 'checkout'])->name('subscriptions.checkout');
+    Route::post('/packages/{package}/checkout', [SubscriptionController::class, 'store'])->middleware('throttle:10,1')->name('subscriptions.store');
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
@@ -62,6 +70,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::put('movies/{movie}/quick', [Admin\MovieController::class, 'quickUpdate'])->name('movies.quick-update');
     Route::post('movies/{movie}/episodes/bulk', [Admin\EpisodeController::class, 'bulk'])->name('movies.episodes.bulk');
     Route::resource('movies.episodes', Admin\EpisodeController::class)->except(['create', 'show'])->scoped();
+    Route::resource('packages', Admin\SubscriptionPackageController::class)->except('show');
     Route::resource('genres', Admin\GenreController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('orders', Admin\OrderController::class)->only(['index', 'show']);
     Route::resource('withdrawals', Admin\WithdrawalController::class)->only(['index', 'store', 'destroy']);

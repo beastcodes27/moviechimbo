@@ -23,7 +23,7 @@ class OrderController extends Controller
 
         $this->refreshPending($order, $gateways, $cart);
 
-        return view('orders.show', ['order' => $order->load('items.movie')]);
+        return view('orders.show', ['order' => $order->load('items.movie', 'subscriptionPackage', 'subscription')]);
     }
 
     /** Polled by the order page while a payment is pending. */
@@ -55,7 +55,7 @@ class OrderController extends Controller
             }
         }
 
-        if ($order->isPaid()) {
+        if ($order->isPaid() && ! $order->subscription_days) {
             $cart->clear();
         }
     }

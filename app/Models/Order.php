@@ -2,24 +2,33 @@
 
 namespace App\Models;
 
+use App\Payments\PaymentResult;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-#[Fillable(['user_id', 'reference', 'status', 'total_cents', 'currency', 'payment_gateway', 'gateway_order_id', 'payment_reference', 'paid_at'])]
+#[Fillable(['user_id', 'reference', 'status', 'total_cents', 'currency', 'payment_gateway', 'subscription_package_id', 'subscription_days', 'gateway_order_id', 'payment_reference', 'paid_at'])]
 class Order extends Model
 {
     public const PENDING = 'pending';
+
     public const PAID = 'paid';
+
     public const FAILED = 'failed';
 
     protected function casts(): array
     {
-        return ['paid_at' => 'datetime', 'total_cents' => 'integer'];
+        return [
+            'paid_at' => 'datetime',
+            'total_cents' => 'integer',
+            'subscription_days' => 'integer',
+        ];
     }
 
     protected static function booted(): void
@@ -44,6 +53,16 @@ class Order extends Model
         return $this->hasMany(OrderItem::class)->chaperone();
     }
 
+    public function subscriptionPackage(): BelongsTo
+    {
+        return $this->belongsTo(SubscriptionPackage::class);
+    }
+
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
     public function getTotalAttribute(): string
     {
         return Money::format($this->total_cents, $this->currency);
@@ -55,11 +74,11 @@ class Order extends Model
     }
 
     /** Apply a gateway's answer (from checkout, a status check or a webhook). Paid orders never go back. */
-    public function applyPaymentResult(\App\Payments\PaymentResult $result): void
+    public function applyPaymentResult(PaymentResult $result): void
     {
-        if ($result->status === \App\Payments\PaymentResult::PAID) {
+        if ($result->status === PaymentResult::PAID) {
             $this->markPaid($result->reference);
-        } elseif ($result->status === \App\Payments\PaymentResult::FAILED && $this->refresh()->isPending()) {
+        } elseif ($result->status === PaymentResult::FAILED && $this->refresh()->isPending()) {
             $this->markFailed();
         }
     }
@@ -91,8 +110,33 @@ class Order extends Model
                 );
             }
 
+            if ($order->subscription_days) {
+                $this->grantSubscription($order);
+            }
+
             $this->setRawAttributes($order->getAttributes(), true);
         });
+    }
+
+    /** A renewal starts from the current expiry so customers never lose paid-for days. */
+    private function grantSubscription(Order $order): void
+    {
+        $currentEnd = Subscription::where('user_id', $order->user_id)
+            ->where('ends_at', '>', now())
+            ->max('ends_at');
+
+        $endsAt = ($currentEnd ? Carbon::parse($currentEnd) : now())->addDays($order->subscription_days);
+
+        Subscription::firstOrCreate(
+            ['order_id' => $order->id],
+            [
+                'user_id' => $order->user_id,
+                'subscription_package_id' => $order->subscription_package_id,
+                'package_name' => $order->items()->value('title') ?? 'Subscription',
+                'starts_at' => now(),
+                'ends_at' => $endsAt,
+            ],
+        );
     }
 
     public function markFailed(): void

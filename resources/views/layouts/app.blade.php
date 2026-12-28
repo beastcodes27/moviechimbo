@@ -20,6 +20,7 @@
             ['Series', route('movies.index', ['type' => 'series']), request()->routeIs('movies.index') && request('type') === 'series'],
             ['Recently Added', route('movies.index', ['sort' => 'newest']), request('sort') === 'newest'],
             ['Ranking', route('ranking'), request()->routeIs('ranking')],
+            ['Packages', route('subscriptions.index'), request()->routeIs('subscriptions.*')],
         ];
     @endphp
 
@@ -76,6 +77,7 @@
                                 <div class="truncate text-xs text-zinc-500">{{ auth()->user()->email }}</div>
                             </div>
                             <a href="{{ route('library.index') }}" class="block px-4 py-2 hover:bg-white/5">My Library</a>
+                            <a href="{{ route('subscriptions.index') }}" class="block px-4 py-2 hover:bg-white/5">Packages</a>
                             <a href="{{ route('orders.index') }}" class="block px-4 py-2 hover:bg-white/5">Orders</a>
                             @if(auth()->user()->is_admin)
                                 <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-brand-300 hover:bg-white/5">Admin panel</a>
@@ -150,6 +152,7 @@
                     <li><a href="{{ route('movies.index') }}" class="hover:text-white">All movies</a></li>
                     <li><a href="{{ route('ranking') }}" class="hover:text-white">Ranking</a></li>
                     <li><a href="{{ route('movies.index', ['sort' => 'newest']) }}" class="hover:text-white">Recently added</a></li>
+                    <li><a href="{{ route('subscriptions.index') }}" class="hover:text-white">Packages</a></li>
                 </ul>
             </div>
             <div>
@@ -164,6 +167,7 @@
                 <h3 class="font-semibold">Account</h3>
                 <ul class="mt-3 space-y-2 text-zinc-500">
                     <li><a href="{{ route('library.index') }}" class="hover:text-white">My Library</a></li>
+                    <li><a href="{{ route('subscriptions.index') }}" class="hover:text-white">Packages</a></li>
                     <li><a href="{{ route('orders.index') }}" class="hover:text-white">Orders</a></li>
                     <li><a href="{{ route('cart.index') }}" class="hover:text-white">Cart</a></li>
                 </ul>

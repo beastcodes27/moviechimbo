@@ -12,11 +12,19 @@ class LibraryController extends Controller
 {
     public function index(Request $request)
     {
+        $user = $request->user();
+        $subscription = $user->is_admin ? null : $user->activeSubscription();
+
+        // Admins see the whole catalogue, subscribers every published title, and everyone else what they bought.
+        $movies = match (true) {
+            $user->is_admin => Movie::with('genres')->orderBy('title'),
+            $subscription !== null => Movie::published()->with('genres')->orderBy('title'),
+            default => $user->library()->with('genres')->orderByPivot('created_at', 'desc'),
+        };
+
         return view('library.index', [
-            // Admins see the whole catalogue; customers see what they bought.
-            'movies' => $request->user()->is_admin
-                ? Movie::with('genres')->orderBy('title')->paginate(24)
-                : $request->user()->library()->with('genres')->orderByPivot('created_at', 'desc')->paginate(24),
+            'movies' => $movies->paginate(24),
+            'subscription' => $subscription,
         ]);
     }
 

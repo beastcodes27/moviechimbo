@@ -45,7 +45,7 @@
                     <a href="{{ route('library.watch', $movie) }}" class="btn-primary rounded-full px-7 py-3">
                         <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Watch now
                     </a>
-                    <span class="text-sm font-medium text-secondary">{{ auth()->user()->is_admin ? '✓ Admin access' : '✓ In your library' }}</span>
+                    <span class="text-sm font-medium text-secondary">{{ auth()->user()->is_admin ? '✓ Admin access' : ($owns ? '✓ In your library' : '✓ Subscription active') }}</span>
                 @elseif($inCart)
                     <a href="{{ route('cart.index') }}" class="btn-primary rounded-full px-7 py-3">Go to checkout →</a>
                     <span class="text-sm text-zinc-400">In your cart</span>
@@ -62,7 +62,10 @@
                 @endif
             </div>
             @unless($owned)
-                <p class="mt-3 text-xs text-zinc-500">{{ $movie->isSeries() ? 'Buy once · every episode, including ones added later · No expiry' : 'Buy once · HD stream & download · No expiry' }}</p>
+                <p class="mt-3 text-xs text-zinc-500">
+                    {{ $movie->isSeries() ? 'Buy once · every episode, including ones added later · No expiry' : 'Buy once · HD stream & download · No expiry' }}
+                    · <a href="{{ route('subscriptions.index') }}" class="text-brand-300 hover:underline">or subscribe for unlimited access</a>
+                </p>
             @endunless
 
             <p class="mt-8 max-w-3xl leading-relaxed text-zinc-300">{{ $movie->synopsis }}</p>

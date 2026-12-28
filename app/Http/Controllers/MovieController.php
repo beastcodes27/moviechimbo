@@ -64,6 +64,7 @@ class MovieController extends Controller
             'movie' => $movie,
             'related' => $related,
             'owned' => $request->user()?->canWatch($movie) ?? false,
+            'owns' => $request->user()?->owns($movie) ?? false,
             'seasons' => $movie->isSeries() ? $movie->episodes()->get()->groupBy('season') : collect(),
             'inCart' => $cart->has($movie),
         ]);

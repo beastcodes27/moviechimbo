@@ -32,6 +32,14 @@
     <div class="card mt-4 grid gap-3 p-4 text-sm sm:grid-cols-2">
         <div><span class="text-zinc-500">Last seen:</span> {{ $user->last_seen_at ? $user->last_seen_at->format('d M Y, H:i').' ('.$user->last_seen_at->diffForHumans().')' : 'Never' }}</div>
         <div><span class="text-zinc-500">Last login:</span> {{ $user->last_login_at ? $user->last_login_at->format('d M Y, H:i').' ('.$user->last_login_at->diffForHumans().')' : 'Never' }}</div>
+        <div class="sm:col-span-2">
+            <span class="text-zinc-500">Package:</span>
+            @if($subscription)
+                <span class="text-secondary">{{ $subscription->package_name }}</span> · active until {{ $subscription->ends_at->format('d M Y, H:i') }}
+            @else
+                No active package
+            @endif
+        </div>
     </div>
 
     <div class="mt-6 grid gap-6 xl:grid-cols-2">

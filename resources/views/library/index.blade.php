@@ -4,11 +4,22 @@
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
     <h1 class="text-3xl font-bold tracking-tight">My library</h1>
-    <p class="mt-1 text-sm text-zinc-400">{{ auth()->user()->is_admin ? 'Admin access: every movie in the catalogue, including drafts.' : 'Movies you own. Watch them as often as you like.' }}</p>
+    <p class="mt-1 text-sm text-zinc-400">
+        @if(auth()->user()->is_admin)
+            Admin access: every movie in the catalogue, including drafts.
+        @elseif($subscription)
+            {{ $subscription->package_name }} active until {{ $subscription->ends_at->format('M j, Y g:i A') }}. Every published movie and series is included.
+        @else
+            Movies you own. Watch them as often as you like.
+        @endif
+    </p>
+    @if($subscription && ! auth()->user()->is_admin)
+        <a href="{{ route('subscriptions.index') }}" class="mt-2 inline-block text-sm text-brand-300 hover:underline">Extend or change package →</a>
+    @endif
 
     @if($movies->isEmpty())
         <div class="card mt-8 p-12 text-center">
-            <p class="text-zinc-400">You haven't bought any movies yet.</p>
+            <p class="text-zinc-400">{{ $subscription ? 'No published titles are available yet.' : "You haven't bought any movies yet." }}</p>
             <a href="{{ route('movies.index') }}" class="btn-primary mt-6">Find something to watch</a>
         </div>
     @else
@@ -22,7 +33,15 @@
                         </span>
                     </a>
                     <h3 class="mt-3 truncate text-sm font-semibold">{{ $movie->title }}</h3>
-                    <p class="text-xs text-zinc-500">Bought {{ $movie->pivot->created_at->format('M j, Y') }}</p>
+                    <p class="text-xs text-zinc-500">
+                        @if($subscription)
+                            Included in your package
+                        @elseif($movie->pivot)
+                            Bought {{ $movie->pivot->created_at->format('M j, Y') }}
+                        @else
+                            Admin access
+                        @endif
+                    </p>
                 </div>
             @endforeach
         </div>
