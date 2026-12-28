@@ -174,4 +174,31 @@
             </div>
         </section>
     @endif
+
+    @if($packages->isNotEmpty())
+        <section class="mx-auto mt-14 max-w-[1440px] px-4 sm:mt-20 sm:px-8">
+            <x-section-heading reel="05" title="Unlimited Access" :href="route('subscriptions.index')" />
+
+            @if($subscription)
+                <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary/10 px-4 py-3 text-sm text-secondary ring-1 ring-secondary/20">
+                    <span>{{ $subscription->package_name }} is active until {{ $subscription->ends_at->format('M j, Y') }}.</span>
+                    <a href="{{ route('library.index') }}" class="font-semibold hover:underline">Watch now →</a>
+                </div>
+            @endif
+
+            <div class="grid gap-5 md:grid-cols-3">
+                @foreach($packages as $package)
+                    <article class="card flex flex-col p-6">
+                        <div class="flex items-start justify-between gap-3">
+                            <h3 class="text-lg font-bold">{{ $package->name }}</h3>
+                            <span class="badge bg-brand-400/10 text-brand-300 ring-brand-400/30">{{ $package->duration }}</span>
+                        </div>
+                        <p class="mt-3 text-2xl font-extrabold">{{ $package->price }}</p>
+                        <p class="mt-2 line-clamp-2 text-sm text-zinc-400">{{ $package->description ?: 'Every published movie and series, with HD streaming and downloads.' }}</p>
+                        <a href="{{ route('subscriptions.checkout', $package) }}" class="btn-primary mt-5 w-full">Choose {{ $package->name }}</a>
+                    </article>
+                @endforeach
+            </div>
+        </section>
+    @endif
 @endsection

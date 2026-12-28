@@ -84,6 +84,34 @@ class SubscriptionTest extends TestCase
         $this->get(route('subscriptions.index'))->assertSee('Choose '.$package->name);
     }
 
+    public function test_homepage_promotes_active_packages(): void
+    {
+        $active = $this->package();
+        $hidden = SubscriptionPackage::create([
+            'name' => 'Hidden Pass',
+            'price_cents' => 100000,
+            'duration_days' => 7,
+            'is_active' => false,
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Unlimited Access')
+            ->assertSee('Choose '.$active->name)
+            ->assertDontSee('Choose '.$hidden->name);
+
+        $user = User::factory()->create();
+        $user->subscriptions()->create([
+            'package_name' => $active->name,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDays(10),
+        ]);
+
+        $this->actingAs($user)->get(route('home'))
+            ->assertSee($active->name.' is active until')
+            ->assertSee('Watch now');
+    }
+
     public function test_package_page_lists_only_active_packages(): void
     {
         $active = SubscriptionPackage::create([

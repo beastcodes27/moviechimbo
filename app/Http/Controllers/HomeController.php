@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Genre;
 use App\Models\Movie;
+use App\Models\SubscriptionPackage;
 
 class HomeController extends Controller
 {
@@ -27,6 +28,8 @@ class HomeController extends Controller
             'categories' => Genre::whereHas('movies', fn ($q) => $q->published())
                 ->withCount(['movies' => fn ($q) => $q->published()])
                 ->orderByDesc('movies_count')->take(6)->get(),
+            'packages' => SubscriptionPackage::where('is_active', true)->orderBy('price_cents')->take(3)->get(),
+            'subscription' => auth()->user()?->activeSubscription(),
         ]);
     }
 }
