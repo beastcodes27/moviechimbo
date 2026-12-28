@@ -226,6 +226,60 @@ class SubscriptionTest extends TestCase
         $this->assertFalse($user->fresh()->canWatch($movie));
     }
 
+    public function test_subscription_orders_are_labelled_for_customers_and_admins(): void
+    {
+        $user = User::factory()->create();
+        $package = $this->package();
+
+        $this->actingAs($user)->post(route('subscriptions.store', $package), [
+            'card_name' => 'Test User',
+            'card_number' => '4242 4242 4242 4242',
+        ]);
+        $subscriptionOrder = Order::firstOrFail();
+
+        $movie = Movie::factory()->create(['title' => 'Separate Film']);
+        $movieOrder = Order::create([
+            'user_id' => $user->id,
+            'status' => Order::PAID,
+            'total_cents' => $movie->price_cents,
+            'currency' => 'TZS',
+        ]);
+        $movieOrder->items()->create([
+            'movie_id' => $movie->id,
+            'title' => $movie->title,
+            'price_cents' => $movie->price_cents,
+        ]);
+
+        $this->actingAs($user)->get(route('orders.index'))
+            ->assertOk()
+            ->assertSee('Package</span>', false)
+            ->assertSee($package->name)
+            ->assertSee($subscriptionOrder->reference)
+            ->assertSee($movieOrder->reference);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee('Package</span>', false)
+            ->assertSee($package->name)
+            ->assertSee($subscriptionOrder->reference)
+            ->assertSee($movieOrder->reference);
+
+        $this->get(route('admin.orders.index', ['type' => 'subscription']))
+            ->assertSee($subscriptionOrder->reference)
+            ->assertDontSee($movieOrder->reference);
+
+        $this->get(route('admin.orders.index', ['type' => 'movie']))
+            ->assertSee($movieOrder->reference)
+            ->assertDontSee($subscriptionOrder->reference);
+
+        $this->get(route('admin.orders.show', $subscriptionOrder))
+            ->assertOk()
+            ->assertSee('Package</dt>', false)
+            ->assertSee($package->name)
+            ->assertSee('access ends');
+    }
+
     public function test_expired_subscription_loses_access_but_owned_movies_remain(): void
     {
         $user = User::factory()->create();

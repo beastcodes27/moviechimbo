@@ -13,7 +13,7 @@ class OrderController extends Controller
     public function index(Request $request)
     {
         return view('orders.index', [
-            'orders' => $request->user()->orders()->withCount('items')->latest()->paginate(15),
+            'orders' => $request->user()->orders()->with(['items', 'subscriptionPackage'])->withCount('items')->latest()->paginate(15),
         ]);
     }
 

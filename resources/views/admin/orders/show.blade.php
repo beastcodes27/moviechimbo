@@ -14,6 +14,17 @@
         <div><dt class="text-zinc-500">Gateway</dt><dd>{{ $order->payment_gateway ?? '—' }}</dd></div>
         <div><dt class="text-zinc-500">Payment reference</dt><dd class="font-mono">{{ $order->payment_reference ?? '—' }}</dd></div>
         <div><dt class="text-zinc-500">Paid at</dt><dd>{{ $order->paid_at?->format('M j, Y H:i') ?? '—' }}</dd></div>
+        @if($order->subscription_days)
+            <div>
+                <dt class="text-zinc-500">Package</dt>
+                <dd>
+                    {{ $order->subscriptionPackage?->name ?? $order->items->first()?->title }}
+                    @if($order->subscription)
+                        <span class="text-zinc-500">· access ends {{ $order->subscription->ends_at->format('M j, Y H:i') }}</span>
+                    @endif
+                </dd>
+            </div>
+        @endif
     </dl>
 
     <div class="card mt-6 divide-y divide-white/5">

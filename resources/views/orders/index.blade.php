@@ -18,7 +18,14 @@
                         <tr class="hover:bg-white/[0.02]">
                             <td class="px-4 py-3"><a href="{{ route('orders.show', $order) }}" class="font-mono text-brand-300 hover:underline">{{ $order->reference }}</a></td>
                             <td class="px-4 py-3 text-zinc-400">{{ $order->created_at->format('M j, Y') }}</td>
-                            <td class="px-4 py-3">{{ $order->items_count }}</td>
+                            <td class="px-4 py-3">
+                                @if($order->subscription_days)
+                                    <span class="badge bg-brand-400/10 text-brand-300 ring-brand-400/30">Package</span>
+                                    <span class="ml-1">{{ $order->subscriptionPackage?->name ?? $order->items->first()?->title }}</span>
+                                @else
+                                    {{ $order->items_count }}
+                                @endif
+                            </td>
                             <td class="px-4 py-3"><x-status-badge :status="$order->status" /></td>
                             <td class="px-4 py-3 text-right font-semibold">{{ $order->total }}</td>
                         </tr>
