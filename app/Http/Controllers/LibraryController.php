@@ -15,11 +15,11 @@ class LibraryController extends Controller
         $user = $request->user();
         $subscription = $user->is_admin ? null : $user->activeSubscription();
 
-        // Admins see the whole catalogue, subscribers every published title, and everyone else what they bought.
+        // Admins see the whole catalogue (drafts too), subscribers every published title, everyone else nothing yet.
         $movies = match (true) {
             $user->is_admin => Movie::with('genres')->orderBy('title'),
             $subscription !== null => Movie::published()->with('genres')->orderBy('title'),
-            default => $user->library()->with('genres')->orderByPivot('created_at', 'desc'),
+            default => Movie::query()->whereRaw('1 = 0'),
         };
 
         return view('library.index', [

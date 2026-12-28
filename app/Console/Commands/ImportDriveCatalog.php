@@ -13,8 +13,7 @@ class ImportDriveCatalog extends Command
     protected $signature = 'catalog:import-drive
         {--file= : Local path to the catalog markdown (instead of downloading)}
         {--url= : Catalog download URL}
-        {--price=3500 : Price in shop currency for each title}
-        {--no-thumbnails : Skip downloading thumbnails/posters from Google Drive}';
+        {--no-thumbnails : Skip downloading posters and episode thumbnails from Google Drive}';
 
     protected $description = 'Import movies, series and episodes from the public NetAfrica Google Drive catalog';
 
@@ -30,12 +29,11 @@ class ImportDriveCatalog extends Command
         }
 
         $this->thumbnails = 0;
-        $priceCents = Money::toCents((float) $this->option('price'));
 
         [$moviesSection, $seriesSection] = $this->splitSections($markdown);
 
-        $movieStats = $this->importMovies($moviesSection, $priceCents);
-        $seriesStats = $this->importSeries($seriesSection, $priceCents);
+        $movieStats = $this->importMovies($moviesSection);
+        $seriesStats = $this->importSeries($seriesSection);
 
         $this->info("Movies: {$movieStats['created']} created, {$movieStats['existing']} already existed.");
         $this->info("Series: {$seriesStats['created']} created, {$seriesStats['existing']} already existed.");
@@ -93,7 +91,7 @@ class ImportDriveCatalog extends Command
     }
 
     /** @return array{created: int, existing: int} */
-    private function importMovies(string $section, int $priceCents): array
+    private function importMovies(string $section): array
     {
         preg_match_all(
             '/\*\*movie name:\*\*\s*(.+?)\s*\n\s*\*\*public video url:\*\*\s*(\S+)/u',
@@ -113,7 +111,6 @@ class ImportDriveCatalog extends Command
                     'synopsis' => $this->synopsis($title),
                     'duration_minutes' => 100,
                     'age_rating' => 'PG',
-                    'price_cents' => $priceCents,
                     'video_url' => trim($url),
                     'is_published' => true,
                     'is_featured' => false,
@@ -128,7 +125,7 @@ class ImportDriveCatalog extends Command
     }
 
     /** @return array{created: int, existing: int, episodes_created: int, episodes_updated: int} */
-    private function importSeries(string $section, int $priceCents): array
+    private function importSeries(string $section): array
     {
         $stats = ['created' => 0, 'existing' => 0, 'episodes_created' => 0, 'episodes_updated' => 0];
         $blocks = preg_split('/^###\s+/m', $section) ?: [];
@@ -147,7 +144,6 @@ class ImportDriveCatalog extends Command
                     'synopsis' => $this->synopsis($title),
                     'duration_minutes' => 45,
                     'age_rating' => 'PG',
-                    'price_cents' => $priceCents,
                     'is_published' => true,
                     'is_featured' => false,
                 ],
@@ -281,6 +277,6 @@ class ImportDriveCatalog extends Command
     {
         $shop = config('shop.name', 'MovieChimbo');
 
-        return "Watch {$title} on {$shop}. Buy once and stream or download it from your library.";
+        return "Watch {$title} on {$shop}. Stream it with any {$shop} package.";
     }
 }

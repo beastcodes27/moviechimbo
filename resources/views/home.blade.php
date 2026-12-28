@@ -34,19 +34,16 @@
                                     <p class="mt-4 line-clamp-2 max-w-xl text-sm leading-relaxed text-zinc-300 sm:mt-5 sm:line-clamp-3 sm:text-base">{{ $movie->synopsis }}</p>
 
                                     <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-8">
-                                        {{-- Ticket-stub buy button (full width on phones) --}}
-                                        <form method="POST" action="{{ route('cart.store', $movie) }}" class="w-full sm:w-auto">
-                                            @csrf
-                                            <button class="ticket group w-full sm:w-auto">
-                                                <span class="ticket-main">
-                                                    <span class="block font-ticket text-[10px] tracking-[0.3em] text-secondary/70 uppercase">Admit one · Keep forever</span>
-                                                    <span class="mt-0.5 block font-display text-2xl tracking-wide uppercase">Buy {{ $movie->price }}</span>
-                                                </span>
-                                                <span class="ticket-stub">
-                                                    <svg class="size-5 transition group-hover:scale-110" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                                                </span>
-                                            </button>
-                                        </form>
+                                        {{-- Ticket-stub button (full width on phones): watch with a package, or get one --}}
+                                        <a href="{{ $subscription || auth()->user()?->is_admin ? route('library.watch', $movie) : route('subscriptions.index') }}" class="ticket group w-full sm:w-auto">
+                                            <span class="ticket-main">
+                                                <span class="block font-ticket text-[10px] tracking-[0.3em] text-secondary/70 uppercase">{{ $subscription ? 'Admit one · Package active' : 'Admit one · Any package' }}</span>
+                                                <span class="mt-0.5 block font-display text-2xl tracking-wide uppercase">{{ $subscription || auth()->user()?->is_admin ? 'Watch now' : ($packages->isNotEmpty() ? 'From '.$packages->first()->price : 'Get a package') }}</span>
+                                            </span>
+                                            <span class="ticket-stub">
+                                                <svg class="size-5 transition group-hover:scale-110" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                                            </span>
+                                        </a>
                                         @if($movie->has_trailer)
                                             <a href="{{ route('movies.show', $movie) }}#trailer" class="flex items-center gap-2 border border-white/20 px-4 py-3 font-ticket text-xs tracking-[0.2em] text-zinc-200 uppercase hover:border-brand-300 hover:text-white">
                                                 <svg class="size-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Trailer
@@ -151,7 +148,7 @@
                         <p class="mt-2 text-xs text-zinc-500">{{ $first->meta_line }}</p>
                         <div class="mt-4 flex items-center gap-4">
                             <span class="font-display text-2xl text-secondary sm:text-3xl">★ {{ number_format((float) $first->rating, 1) }}</span>
-                            <span class="font-ticket text-xs text-zinc-300">{{ $first->price }}</span>
+                            <span class="font-ticket text-xs text-zinc-300">{{ $first->length_label }}</span>
                         </div>
                     </div>
                 </a>
@@ -166,7 +163,7 @@
                                     <div class="truncate text-xs text-zinc-500">{{ $movie->meta_line }}</div>
                                 </div>
                                 <span class="font-ticket text-sm text-secondary">★ {{ number_format((float) $movie->rating, 1) }}</span>
-                                <span class="hidden w-28 text-right font-ticket text-xs text-zinc-400 sm:block">{{ $movie->price }}</span>
+                                <span class="hidden w-28 text-right font-ticket text-xs text-zinc-400 sm:block">{{ $movie->length_label }}</span>
                             </a>
                         </li>
                     @endforeach

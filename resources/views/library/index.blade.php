@@ -10,7 +10,7 @@
         @elseif($subscription)
             {{ $subscription->package_name }} active until {{ $subscription->ends_at->format('M j, Y g:i A') }}. Every published movie and series is included.
         @else
-            Movies you own. Watch them as often as you like.
+            You need an active package to watch. Every package includes the whole catalogue.
         @endif
     </p>
     @if($subscription && ! auth()->user()->is_admin)
@@ -19,8 +19,13 @@
 
     @if($movies->isEmpty())
         <div class="card mt-8 p-12 text-center">
-            <p class="text-zinc-400">{{ $subscription ? 'No published titles are available yet.' : "You haven't bought any movies yet." }}</p>
-            <a href="{{ route('movies.index') }}" class="btn-primary mt-6">Find something to watch</a>
+            @if($subscription || auth()->user()->is_admin)
+                <p class="text-zinc-400">No published titles are available yet.</p>
+                <a href="{{ route('movies.index') }}" class="btn-primary mt-6">Browse the catalogue</a>
+            @else
+                <p class="text-zinc-400">You don't have an active package.</p>
+                <a href="{{ route('subscriptions.index') }}" class="btn-primary mt-6">Choose a package</a>
+            @endif
         </div>
     @else
         <div class="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -34,13 +39,7 @@
                     </a>
                     <h3 class="mt-3 truncate text-sm font-semibold">{{ $movie->title }}</h3>
                     <p class="text-xs text-zinc-500">
-                        @if($subscription)
-                            Included in your package
-                        @elseif($movie->pivot)
-                            Bought {{ $movie->pivot->created_at->format('M j, Y') }}
-                        @else
-                            Admin access
-                        @endif
+                        {{ $subscription ? 'Included in your package' : 'Admin access' }}
                     </p>
                 </div>
             @endforeach

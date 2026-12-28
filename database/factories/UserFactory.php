@@ -47,4 +47,14 @@ class UserFactory extends Factory
     {
         return $this->state(['is_admin' => true]);
     }
+
+    /** A user with an active package (30 days left). */
+    public function subscribed(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->subscriptions()->create([
+            'package_name' => 'Monthly Pass',
+            'starts_at' => now(),
+            'ends_at' => now()->addDays(30),
+        ]));
+    }
 }

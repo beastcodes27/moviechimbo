@@ -10,7 +10,7 @@
             <span class="grid size-12 translate-y-2 place-items-center rounded-full bg-brand-gradient text-secondary shadow-xl transition duration-300 group-hover:translate-y-0">
                 <svg class="ml-0.5 size-5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
             </span>
-            <span class="rounded-full bg-white/10 px-3 py-1 text-xs font-bold backdrop-blur">{{ $movie->price }}</span>
+            <span class="rounded-full bg-white/10 px-3 py-1 text-xs font-bold backdrop-blur">{{ $movie->length_label }}</span>
         </div>
     </x-poster>
     <div class="mt-2.5 px-0.5">
@@ -21,9 +21,6 @@
             </div>
         @endif
         <h3 class="truncate text-sm font-semibold text-zinc-100 group-hover:text-brand-300">{{ $movie->title }}</h3>
-        <div class="flex items-center justify-between gap-2 text-xs text-zinc-500">
-            <span class="truncate">{{ $movie->meta_line }}</span>
-            <span class="shrink-0 font-semibold text-zinc-300">{{ $movie->price }}</span>
-        </div>
+        <div class="truncate text-xs text-zinc-500">{{ $movie->meta_line }}</div>
     </div>
 </a>

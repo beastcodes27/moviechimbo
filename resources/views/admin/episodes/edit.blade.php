@@ -16,7 +16,7 @@
         <div class="card space-y-4 p-5">@include('admin.episodes.fields')</div>
         <div class="space-y-4">
             <x-video-field name="video" label="Episode video" :path="$episode->video_path" :url="$episode->video_url"
-                           max-size="4 GB" note="Stored privately. Only buyers can watch it." />
+                           max-size="4 GB" note="Stored privately. Only viewers with an active package can watch it." />
             <button class="btn-primary w-full">Save episode</button>
         </div>
     </form>

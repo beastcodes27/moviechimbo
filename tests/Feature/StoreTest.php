@@ -23,7 +23,7 @@ class StoreTest extends TestCase
 
         $this->get('/')->assertOk()->assertSee($movie->title);
         $this->get('/movies')->assertOk()->assertSee($movie->title);
-        $this->get(route('movies.show', $movie))->assertOk()->assertSee($movie->price);
+        $this->get(route('movies.show', $movie))->assertOk()->assertSee('Get a package to watch')->assertDontSee('Buy ·');
     }
 
     public function test_search_and_genre_filter(): void
@@ -43,90 +43,35 @@ class StoreTest extends TestCase
 
         $this->get('/movies')->assertDontSee($movie->title);
         $this->get(route('movies.show', $movie))->assertNotFound();
-        $this->post(route('cart.store', $movie))->assertNotFound();
+        // Even subscribers can't watch drafts.
+        $this->actingAs(User::factory()->subscribed()->create())->get(route('library.watch', $movie))->assertForbidden();
     }
 
-    public function test_checkout_requires_login(): void
+    public function test_single_title_purchase_is_gone(): void
     {
-        $this->get(route('checkout.create'))->assertRedirect(route('login'));
-    }
-
-    public function test_full_purchase_flow_adds_movie_to_library(): void
-    {
-        $user = User::factory()->create();
-        $movie = Movie::factory()->create(['price_cents' => 1299]);
-
-        $this->actingAs($user)->post(route('cart.store', $movie));
-        $this->get(route('cart.index'))->assertSee($movie->title);
-
-        $response = $this->post(route('checkout.store'), [
-            'card_name' => 'Test User',
-            'card_number' => '4242 4242 4242 4242',
-        ]);
-
-        $order = Order::firstOrFail();
-        $response->assertRedirect(route('orders.show', $order));
-        $this->assertSame(Order::PAID, $order->status);
-        $this->assertSame(1299, $order->total_cents);
-        $this->assertTrue($user->owns($movie));
-        $this->get(route('library.index'))->assertSee($movie->title);
-        $this->get(route('cart.index'))->assertSee('Your cart is empty');
-    }
-
-    public function test_declined_payment_does_not_grant_access(): void
-    {
-        $user = User::factory()->create();
         $movie = Movie::factory()->create();
 
-        $this->actingAs($user)->post(route('cart.store', $movie));
-        $this->from(route('checkout.create'))->post(route('checkout.store'), [
-            'card_name' => 'Test User',
-            'card_number' => '4000 0000 0000 0002',
-        ])->assertSessionHasErrors('payment');
-
-        $this->assertSame(Order::FAILED, Order::first()->status);
-        $this->assertFalse($user->owns($movie));
+        $this->post('/cart/'.$movie->id)->assertNotFound();
+        $this->get('/cart')->assertNotFound();
+        $this->get('/checkout')->assertNotFound();
     }
 
-    public function test_price_comes_from_database_not_request(): void
-    {
-        $user = User::factory()->create();
-        $movie = Movie::factory()->create(['price_cents' => 1499]);
-
-        $this->actingAs($user)->post(route('cart.store', $movie));
-        $this->post(route('checkout.store'), [
-            'card_name' => 'X', 'card_number' => '4242424242424242', 'total_cents' => 1,
-        ]);
-
-        $this->assertSame(1499, Order::first()->total_cents);
-    }
-
-    public function test_already_owned_movies_are_not_charged_again(): void
-    {
-        $user = User::factory()->create();
-        [$owned, $new] = Movie::factory()->count(2)->create(['price_cents' => 1000]);
-        $user->library()->attach($owned);
-
-        $this->actingAs($user)->post(route('cart.store', $new));
-        $this->withSession(['cart.movie_ids' => [$owned->id, $new->id]])
-            ->post(route('checkout.store'), ['card_name' => 'X', 'card_number' => '4242424242424242']);
-
-        $this->assertSame(1000, Order::first()->total_cents);
-    }
-
-    public function test_only_owners_can_stream_or_download(): void
+    public function test_only_viewers_with_an_active_package_can_stream_or_download(): void
     {
         Storage::fake('local');
         Storage::disk('local')->put('videos/film.mp4', 'fake-video-bytes');
         $movie = Movie::factory()->create(['video_path' => 'videos/film.mp4']);
-        $owner = User::factory()->create();
-        $owner->library()->attach($movie);
 
-        $this->actingAs(User::factory()->create())
-            ->get(route('library.stream', $movie))->assertForbidden();
+        // No package: no access, even for someone who bought this title back when single sales existed.
+        $oldBuyer = User::factory()->create();
+        $oldBuyer->library()->attach($movie);
+        $this->actingAs($oldBuyer)->get(route('library.stream', $movie))->assertForbidden();
         $this->get(route('library.download', $movie))->assertForbidden();
+        $this->get(route('movies.show', $movie))->assertSee('Get a package to watch');
 
-        $this->actingAs($owner)->get(route('library.stream', $movie))->assertOk();
+        $this->actingAs(User::factory()->subscribed()->create());
+        $this->get(route('movies.show', $movie))->assertSee('Watch now')->assertSee('Package active');
+        $this->get(route('library.stream', $movie))->assertOk();
         $this->get(route('library.download', $movie))->assertOk()->assertDownload();
     }
 
@@ -156,7 +101,6 @@ class StoreTest extends TestCase
             'release_year' => 2026,
             'duration_minutes' => 100,
             'age_rating' => 'PG',
-            'price' => '3500',
             'genres' => [$genre->id],
             'is_published' => '1',
             'poster' => UploadedFile::fake()->create('poster.jpg', 50, 'image/jpeg'),
@@ -164,7 +108,6 @@ class StoreTest extends TestCase
         ])->assertRedirect(route('admin.movies.index'));
 
         $movie = Movie::where('title', 'Brand New Film')->firstOrFail();
-        $this->assertSame(350000, $movie->price_cents);
         $this->assertSame('brand-new-film-2026', $movie->slug);
         $this->assertTrue($movie->genres->contains($genre));
         Storage::disk('public')->assertExists($movie->poster_path);
@@ -176,7 +119,7 @@ class StoreTest extends TestCase
         Storage::fake('public');
         $admin = User::factory()->admin()->create();
         $movie = Movie::factory()->create(['trailer_url' => null]);
-        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['price' => '3500', 'is_published' => '1'];
+        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['is_published' => '1'];
 
         $this->get(route('movies.show', $movie))->assertDontSee('id="trailer"', false);
 
@@ -201,7 +144,7 @@ class StoreTest extends TestCase
         Storage::disk('local')->put('videos/old.mp4', 'bytes');
         $admin = User::factory()->admin()->create();
         $movie = Movie::factory()->create(['video_path' => 'videos/old.mp4']);
-        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['price' => '3500', 'is_published' => '1'];
+        $fields = $movie->only(['title', 'synopsis', 'release_year', 'duration_minutes', 'age_rating']) + ['is_published' => '1'];
 
         $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + [
             'trailer_source' => 'link', 'trailer_url' => 'https://vimeo.com/76979871',
@@ -213,9 +156,7 @@ class StoreTest extends TestCase
         Storage::disk('local')->assertMissing('videos/old.mp4');
         $this->get(route('movies.show', $movie))->assertSee('https://player.vimeo.com/video/76979871', false);
 
-        $buyer = User::factory()->create();
-        $buyer->library()->attach($movie);
-        $this->actingAs($buyer)->get(route('library.watch', $movie))->assertSee('https://cdn.example.com/films/full.mp4', false);
+        $this->actingAs(User::factory()->subscribed()->create())->get(route('library.watch', $movie))->assertSee('https://cdn.example.com/films/full.mp4', false);
 
         // A link we can't play is rejected.
         $this->actingAs($admin)->put(route('admin.movies.update', $movie), $fields + [
@@ -243,7 +184,7 @@ class StoreTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.movies.store'), [
             'type' => 'series', 'title' => 'Kariakoo Nights', 'synopsis' => 'Market drama.',
-            'release_year' => 2025, 'duration_minutes' => 45, 'age_rating' => 'PG', 'price' => '4500', 'is_published' => '1',
+            'release_year' => 2025, 'duration_minutes' => 45, 'age_rating' => 'PG', 'is_published' => '1',
         ])->assertRedirect();
         $series = Movie::where('title', 'Kariakoo Nights')->firstOrFail();
         $this->assertTrue($series->isSeries());
@@ -271,7 +212,7 @@ class StoreTest extends TestCase
         $this->assertSame(3, $series->episodes()->count());
     }
 
-    public function test_buying_a_series_unlocks_every_episode(): void
+    public function test_a_package_unlocks_every_episode_of_a_series(): void
     {
         Storage::fake('local');
         Storage::disk('local')->put('episodes/e1.mp4', 'bytes');
@@ -285,15 +226,15 @@ class StoreTest extends TestCase
         $this->get('/movies?type=series')->assertSee($series->title);
         $this->get('/movies?type=movie')->assertDontSee($series->title);
 
-        $buyer = User::factory()->create();
-        $this->actingAs($buyer)->get(route('library.episodes.stream', [$series, $ep1]))->assertForbidden();
+        $viewer = User::factory()->create();
+        $this->actingAs($viewer)->get(route('library.episodes.stream', [$series, $ep1]))->assertForbidden();
 
-        $buyer->library()->attach($series);
+        $viewer->subscriptions()->create(['package_name' => 'Weekly', 'starts_at' => now(), 'ends_at' => now()->addWeek()]);
         $this->get(route('library.watch', $series))->assertOk()->assertSee('Pilot Night')->assertSee('Next: S1 · E2');
         $this->get(route('library.watch', [$series, 'episode' => $ep2->id]))->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
         $this->get(route('library.episodes.stream', [$series, $ep1]))->assertOk();
         $this->get(route('library.episodes.download', [$series, $ep1]))->assertDownload();
-        // An episode can't be reached through a series the buyer owns.
+        // An episode can't be reached through another series' URL.
         $this->get(route('library.episodes.stream', [$series, $foreign]))->assertNotFound();
     }
 

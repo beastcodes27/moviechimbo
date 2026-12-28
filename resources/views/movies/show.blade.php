@@ -41,30 +41,23 @@
             </div>
 
             <div class="mt-6 flex flex-wrap items-center gap-3 sm:mt-8" data-buy-anchor>
-                @if($owned)
+                @if($canWatch)
                     <a href="{{ route('library.watch', $movie) }}" class="btn-primary rounded-full px-7 py-3">
                         <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Watch now
                     </a>
-                    <span class="text-sm font-medium text-secondary">{{ auth()->user()->is_admin ? '✓ Admin access' : ($owns ? '✓ In your library' : '✓ Subscription active') }}</span>
-                @elseif($inCart)
-                    <a href="{{ route('cart.index') }}" class="btn-primary rounded-full px-7 py-3">Go to checkout →</a>
-                    <span class="text-sm text-zinc-400">In your cart</span>
+                    <span class="text-sm font-medium text-secondary">{{ auth()->user()->is_admin ? '✓ Admin access' : '✓ Package active' }}</span>
                 @else
-                    <form method="POST" action="{{ route('cart.store', $movie) }}">
-                        @csrf
-                        <button class="btn-primary rounded-full px-7 py-3">
-                            <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Buy · {{ $movie->price }}
-                        </button>
-                    </form>
-                    @if($movie->has_trailer)
-                        <a href="#trailer" class="btn-ghost rounded-full px-6 py-3">Trailer</a>
-                    @endif
+                    <a href="{{ route('subscriptions.index') }}" class="btn-primary rounded-full px-7 py-3">
+                        <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Get a package to watch
+                    </a>
+                @endif
+                @if($movie->has_trailer)
+                    <a href="#trailer" class="btn-ghost rounded-full px-6 py-3">Trailer</a>
                 @endif
             </div>
-            @unless($owned)
+            @unless($canWatch)
                 <p class="mt-3 text-xs text-zinc-500">
-                    {{ $movie->isSeries() ? 'Buy once · every episode, including ones added later · No expiry' : 'Buy once · HD stream & download · No expiry' }}
-                    · <a href="{{ route('subscriptions.index') }}" class="text-brand-300 hover:underline">or subscribe for unlimited access</a>
+                    Included in every package{{ $cheapestPackage ? ' · from '.$cheapestPackage->price.' for '.$cheapestPackage->duration : '' }} · {{ $movie->isSeries() ? 'all episodes' : 'HD streaming' }} plus the whole catalogue
                 </p>
             @endunless
 
@@ -125,22 +118,15 @@
 
 <x-movie-row title="You May Also Like" :movies="$related" />
 
-{{-- Phones: keep the buy button in reach once the main one scrolls away --}}
-@unless($owned)
+{{-- Phones: keep the package button in reach once the main one scrolls away --}}
+@unless($canWatch)
     <div data-buybar class="buybar fixed inset-x-0 z-30 border-t border-white/[0.08] bg-ink-900/95 px-4 py-2.5 backdrop-blur-md md:hidden">
         <div class="flex items-center gap-3">
             <div class="min-w-0 flex-1">
                 <div class="truncate text-sm font-semibold">{{ $movie->title }}</div>
-                <div class="text-xs text-zinc-400">{{ $movie->price }}{{ $movie->isSeries() ? ' · all episodes' : '' }}</div>
+                <div class="text-xs text-zinc-400">{{ $cheapestPackage ? 'Packages from '.$cheapestPackage->price : 'Included in every package' }}</div>
             </div>
-            @if($inCart)
-                <a href="{{ route('cart.index') }}" class="btn-primary rounded-full px-5">Checkout →</a>
-            @else
-                <form method="POST" action="{{ route('cart.store', $movie) }}">
-                    @csrf
-                    <button class="btn-primary rounded-full px-5">Buy</button>
-                </form>
-            @endif
+            <a href="{{ route('subscriptions.index') }}" class="btn-primary rounded-full px-5">Get a package</a>
         </div>
     </div>
 @endunless

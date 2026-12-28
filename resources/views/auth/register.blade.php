@@ -4,7 +4,7 @@
 @section('content')
 <div class="mx-auto max-w-md px-4 py-16">
     <h1 class="text-center text-3xl font-bold tracking-tight">Create your account</h1>
-    <p class="mt-2 text-center text-sm text-zinc-400">Buy once, watch forever.</p>
+    <p class="mt-2 text-center text-sm text-zinc-400">One package. Every movie and series.</p>
 
     <form method="POST" action="{{ route('register') }}" class="card mt-8 space-y-5 p-6">
         @csrf

@@ -39,7 +39,7 @@ class User extends Authenticatable
         return $this->hasMany(Subscription::class);
     }
 
-    /** Movies this user owns. */
+    /** Titles bought one by one before packages replaced single sales (kept for order history). */
     public function library(): BelongsToMany
     {
         return $this->belongsToMany(Movie::class, 'purchases')->withTimestamps()->withPivot('order_id');
@@ -58,12 +58,10 @@ class User extends Authenticatable
         return $this->subscriptions()->where('ends_at', '>', now())->exists();
     }
 
-    /** Buyers can watch what they bought, subscribers every published title, admins everything. */
+    /** Watching needs an active package (admins can watch everything, drafts included). */
     public function canWatch(Movie $movie): bool
     {
-        return $this->is_admin
-            || $this->owns($movie)
-            || ($movie->is_published && $this->hasActiveSubscription());
+        return $this->is_admin || ($movie->is_published && $this->hasActiveSubscription());
     }
 
     public function owns(Movie $movie): bool

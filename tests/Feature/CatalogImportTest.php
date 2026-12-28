@@ -56,7 +56,7 @@ MD;
         file_put_contents($path, $catalog);
 
         try {
-            $this->artisan('catalog:import-drive', ['--file' => $path, '--price' => 3500, '--no-thumbnails' => true])
+            $this->artisan('catalog:import-drive', ['--file' => $path, '--no-thumbnails' => true])
                 ->expectsOutputToContain('Movies: 3 created')
                 ->expectsOutputToContain('Series: 2 created')
                 ->expectsOutputToContain('Episodes: 4 created')
@@ -64,7 +64,6 @@ MD;
 
             $movie = Movie::where('title', '100 Yards')->firstOrFail();
             $this->assertSame(2024, $movie->release_year);
-            $this->assertSame(350000, $movie->price_cents);
             $this->assertSame('https://drive.google.com/file/d/100yards111/view?usp=sharing', $movie->video_url);
             $this->assertSame('https://drive.google.com/file/d/100yards111/preview', $movie->video_source->src);
 

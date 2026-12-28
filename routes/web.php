@@ -2,8 +2,6 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\Auth\AuthController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LibraryController;
 use App\Http\Controllers\MovieController;
@@ -22,10 +20,6 @@ Route::get('/movies/{movie}', [MovieController::class, 'show'])->name('movies.sh
 
 Route::get('/packages', [SubscriptionController::class, 'index'])->name('subscriptions.index');
 
-Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-Route::post('/cart/{movie}', [CartController::class, 'store'])->name('cart.store');
-Route::delete('/cart/{movie}', [CartController::class, 'destroy'])->name('cart.destroy');
-
 // Payment provider callbacks (no session, no CSRF: each gateway verifies the signature)
 Route::post('/payments/webhook/{gateway}', PaymentWebhookController::class)
     ->middleware('throttle:120,1')
@@ -43,9 +37,6 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 
 // Customer area
 Route::middleware('auth')->group(function () {
-    Route::get('/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
-
     Route::get('/packages/{package}/checkout', [SubscriptionController::class, 'checkout'])->name('subscriptions.checkout');
     Route::post('/packages/{package}/checkout', [SubscriptionController::class, 'store'])->middleware('throttle:10,1')->name('subscriptions.store');
 

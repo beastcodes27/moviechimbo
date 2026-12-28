@@ -44,10 +44,6 @@
                     <textarea id="synopsis" name="synopsis" rows="5" class="input" required>{{ old('synopsis', $movie->synopsis) }}</textarea>
                 </div>
                 <div>
-                    <label class="label" for="price">Price ({{ config('shop.currency') }})</label>
-                    <input id="price" name="price" type="number" step="{{ \App\Support\Money::decimals() ? '0.01' : '1' }}" min="0" value="{{ old('price', $movie->exists ? number_format($movie->price_cents / 100, \App\Support\Money::decimals(), '.', '') : '') }}" class="input" required>
-                </div>
-                <div>
                     <label class="label" for="age_rating">Age rating</label>
                     <select id="age_rating" name="age_rating" class="input">
                         @foreach(['G', 'PG', 'PG-13', 'R', 'NC-17', '18'] as $r)
@@ -119,7 +115,7 @@
 
             <div data-only="movie" class="{{ $type === 'movie' ? '' : 'hidden' }}">
                 <x-video-field name="video" label="Movie" :path="$movie->video_path" :url="$movie->video_url"
-                               max-size="4 GB" note="Stored privately. Only buyers can stream or download it." />
+                               max-size="4 GB" note="Stored privately. Only viewers with an active package can watch it." />
             </div>
 
             <div data-only="series" class="card space-y-3 p-5 {{ $type === 'series' ? '' : 'hidden' }}">

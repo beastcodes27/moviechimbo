@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Genre;
 use App\Models\Movie;
-use App\Services\Cart;
+use App\Models\SubscriptionPackage;
 use Illuminate\Http\Request;
 
 class MovieController extends Controller
@@ -46,7 +46,7 @@ class MovieController extends Controller
         ]);
     }
 
-    public function show(Request $request, Movie $movie, Cart $cart)
+    public function show(Request $request, Movie $movie)
     {
         abort_unless($movie->is_published || $request->user()?->is_admin, 404);
 
@@ -63,10 +63,9 @@ class MovieController extends Controller
         return view('movies.show', [
             'movie' => $movie,
             'related' => $related,
-            'owned' => $request->user()?->canWatch($movie) ?? false,
-            'owns' => $request->user()?->owns($movie) ?? false,
+            'canWatch' => $request->user()?->canWatch($movie) ?? false,
             'seasons' => $movie->isSeries() ? $movie->episodes()->get()->groupBy('season') : collect(),
-            'inCart' => $cart->has($movie),
+            'cheapestPackage' => SubscriptionPackage::where('is_active', true)->orderBy('price_cents')->first(),
         ]);
     }
 }

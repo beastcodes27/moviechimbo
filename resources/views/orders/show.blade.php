@@ -3,9 +3,9 @@
 
 @section('content')
 @php
-    $retryUrl = $order->subscription_days
-        ? ($order->subscriptionPackage ? route('subscriptions.checkout', $order->subscriptionPackage) : route('subscriptions.index'))
-        : route('checkout.create');
+    $retryUrl = $order->subscription_days && $order->subscriptionPackage
+        ? route('subscriptions.checkout', $order->subscriptionPackage)
+        : route('subscriptions.index');
 @endphp
 <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
     <a href="{{ route('orders.index') }}" class="text-sm text-zinc-400 hover:text-white">← All orders</a>
@@ -27,7 +27,7 @@
             <div>
                 <h2 class="font-semibold">Waiting for your payment…</h2>
                 <p class="mt-1 text-sm text-zinc-300">{{ session('payment_message') ?? ($order->subscription_days ? 'Approve the payment on your phone by entering your mobile money PIN. Your package starts as soon as payment is confirmed.' : 'Approve the payment on your phone by entering your mobile money PIN. This page updates by itself.') }}</p>
-                <p class="mt-3 text-xs text-zinc-500">Didn't get a prompt? <a href="{{ $retryUrl }}" class="text-brand-300 hover:underline">Try again</a>. {{ $order->subscription_days ? 'Your existing access stays active until payment is confirmed.' : 'Your movies stay in your cart until payment goes through.' }}</p>
+                <p class="mt-3 text-xs text-zinc-500">Didn't get a prompt? <a href="{{ $retryUrl }}" class="text-brand-300 hover:underline">Try again</a>. {{ $order->subscription_days ? 'Your existing access stays active until payment is confirmed.' : 'Choose a package to start watching.' }}</p>
             </div>
         </div>
     @elseif($order->status === \App\Models\Order::FAILED)

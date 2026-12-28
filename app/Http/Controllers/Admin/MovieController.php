@@ -7,7 +7,6 @@ use App\Models\Genre;
 use App\Models\Movie;
 use App\Rules\PlayableVideoUrl;
 use App\Support\MediaInput;
-use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -18,7 +17,7 @@ class MovieController extends Controller
     {
         return view('admin.movies.index', [
             'movies' => Movie::with('genres')
-                ->withCount(['buyers', 'episodes'])
+                ->withCount(['episodes'])
                 ->when($request->q, fn ($q, $t) => $q->where('title', 'like', "%{$t}%"))
                 ->when($request->genre, fn ($q, $slug) => $q->whereHas('genres', fn ($g) => $g->where('slug', $slug)))
                 ->latest()
@@ -102,7 +101,6 @@ class MovieController extends Controller
             'country' => ['nullable', 'string', 'size:2', 'alpha'],
             'director' => ['nullable', 'string', 'max:255'],
             'cast' => ['nullable', 'string', 'max:255'],
-            'price' => ['required', 'numeric', 'min:0', 'max:1000000'],
             'trailer_source' => ['nullable', Rule::in(['upload', 'link'])],
             'trailer_url' => ['nullable', 'url', 'max:2048', new PlayableVideoUrl],
             'video_source' => ['nullable', Rule::in(['upload', 'link'])],
@@ -115,7 +113,6 @@ class MovieController extends Controller
         ]);
 
         $data['type'] ??= $movie?->type ?? 'movie';
-        $data['price_cents'] = Money::toCents($data['price']);
         $data['country'] = isset($data['country']) ? strtoupper($data['country']) : null;
         $data['is_published'] = $request->boolean('is_published');
         $data['is_featured'] = $request->boolean('is_featured');
@@ -137,7 +134,7 @@ class MovieController extends Controller
             unset($data['video'], $data['video_source'], $data['video_url']);
         }
 
-        unset($data['price'], $data['genres'], $data['poster']);
+        unset($data['genres'], $data['poster']);
 
         return $data;
     }

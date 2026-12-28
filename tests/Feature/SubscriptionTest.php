@@ -202,7 +202,7 @@ class SubscriptionTest extends TestCase
             ->assertDontSee('Secret Draft');
         $this->get(route('movies.show', $included))
             ->assertOk()
-            ->assertSee('Subscription active');
+            ->assertSee('Package active');
         $this->get(route('library.stream', $included))->assertOk();
         $this->get(route('library.watch', $draft))->assertForbidden();
     }
@@ -280,12 +280,12 @@ class SubscriptionTest extends TestCase
             ->assertSee('access ends');
     }
 
-    public function test_expired_subscription_loses_access_but_owned_movies_remain(): void
+    public function test_expired_package_loses_access_even_to_titles_bought_before(): void
     {
         $user = User::factory()->create();
         $included = Movie::factory()->create(['title' => 'Subscription Film']);
         $owned = Movie::factory()->create(['title' => 'Owned Film']);
-        $user->library()->attach($owned);
+        $user->library()->attach($owned); // a legacy single-title purchase
         $user->subscriptions()->create([
             'package_name' => 'Monthly Pass',
             'starts_at' => now()->subDays(40),
@@ -296,12 +296,13 @@ class SubscriptionTest extends TestCase
         $this->assertFalse($user->hasActiveSubscription());
         $this->assertNull($user->activeSubscription());
         $this->assertFalse($user->canWatch($included));
-        $this->assertTrue($user->canWatch($owned));
+        $this->assertFalse($user->canWatch($owned));
 
-        $this->actingAs($user)->get(route('library.index'))
+        $this->actingAs($user)->get(route('library.watch', $owned))->assertForbidden();
+        $this->get(route('library.index'))
             ->assertOk()
-            ->assertSee('Owned Film')
-            ->assertDontSee('Subscription Film');
+            ->assertSee('You need an active package')
+            ->assertDontSee('Owned Film');
     }
 
     public function test_renewal_extends_from_current_expiry(): void

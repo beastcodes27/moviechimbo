@@ -57,12 +57,14 @@
                     </a>
                 @endauth
 
-                <a href="{{ route('cart.index') }}" class="relative hidden rounded-lg p-2 text-zinc-300 hover:text-white md:block" aria-label="Cart">
-                    <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"/></svg>
-                    @if($cartCount)
-                        <span class="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-brand-gradient text-[11px] font-bold text-secondary">{{ $cartCount }}</span>
-                    @endif
-                </a>
+                @php $activePackage = auth()->user()?->activeSubscription(); @endphp
+                @if($activePackage)
+                    <a href="{{ route('subscriptions.index') }}" class="hidden items-center gap-1.5 rounded-full bg-secondary/10 px-3 py-1.5 text-xs font-semibold text-secondary ring-1 ring-secondary/20 md:flex" title="Active until {{ $activePackage->ends_at->format('d M Y, H:i') }}">
+                        <span class="size-1.5 rounded-full bg-emerald-400"></span> {{ $activePackage->ends_at->diffForHumans(null, \Carbon\CarbonInterface::DIFF_ABSOLUTE) }} left
+                    </a>
+                @elseif(! auth()->user()?->is_admin)
+                    <a href="{{ route('subscriptions.index') }}" class="hidden rounded-full bg-brand-gradient px-4 py-2 text-sm font-semibold text-secondary shadow-lg shadow-brand-500/20 hover:brightness-125 md:block">Get a package</a>
+                @endif
 
                 <span class="mx-1 hidden h-5 w-0.5 bg-white/10 sm:block"></span>
 
@@ -144,7 +146,7 @@
                     <img src="{{ asset('images/logo-mark.png') }}" alt="" class="h-8 w-auto" width="469" height="346">
                     <span>Movie<span class="text-brand-gradient">Chimbo</span></span>
                 </a>
-                <p class="mt-3 text-zinc-500">Buy once, watch forever. Stream in HD or download to keep.</p>
+                <p class="mt-3 text-zinc-500">One package, every movie and series. Stream in HD on any device.</p>
             </div>
             <div>
                 <h3 class="font-semibold">Browse</h3>
@@ -169,7 +171,6 @@
                     <li><a href="{{ route('library.index') }}" class="hover:text-white">My Library</a></li>
                     <li><a href="{{ route('subscriptions.index') }}" class="hover:text-white">Packages</a></li>
                     <li><a href="{{ route('orders.index') }}" class="hover:text-white">Orders</a></li>
-                    <li><a href="{{ route('cart.index') }}" class="hover:text-white">Cart</a></li>
                 </ul>
             </div>
         </div>
@@ -186,7 +187,7 @@
             auth()->check()
                 ? ['Library', route('library.index'), request()->routeIs('library.*'), '<path stroke-linecap="round" d="M5 4v16M10 4v16"/><path stroke-linejoin="round" d="m14 5 4-1 3 15-4 1z"/>']
                 : ['Sign in', route('login'), request()->routeIs('login', 'register'), '<circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4 21a8 8 0 0 1 16 0"/>'],
-            ['Cart', route('cart.index'), request()->routeIs('cart.*', 'checkout.*'), '<path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/>'],
+            ['Packages', route('subscriptions.index'), request()->routeIs('subscriptions.*'), '<rect x="3" y="6" width="18" height="13" rx="2"/><path stroke-linecap="round" d="M3 10h18M7 15h4"/>'],
         ];
     @endphp
     <nav class="tabbar fixed inset-x-0 bottom-0 z-40 flex border-t border-white/[0.08] bg-ink-950/95 backdrop-blur-md md:hidden" aria-label="Main">
@@ -194,9 +195,6 @@
             <a href="{{ $href }}" class="tab {{ $active ? 'is-active' : '' }}" @if($active) aria-current="page" @endif>
                 <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" aria-hidden="true">{!! $icon !!}</svg>
                 {{ $label }}
-                @if($label === 'Cart' && $cartCount)
-                    <span class="absolute top-1 left-1/2 ml-1.5 grid min-w-4 place-items-center rounded-full bg-brand-gradient px-1 text-[10px] leading-4 font-bold text-secondary">{{ $cartCount }}</span>
-                @endif
             </a>
         @endforeach
     </nav>
