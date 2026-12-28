@@ -80,7 +80,7 @@ class MovieController extends Controller
             return back()->with('status', "{$movie->title} has buyers, so it was unpublished instead of deleted.");
         }
 
-        Storage::disk('public')->delete(array_filter([$movie->poster_path, $movie->trailer_path]));
+        Storage::disk('public')->delete(array_filter([$movie->poster_path, $movie->trailer_path, ...$movie->episodes()->pluck('thumbnail_path')]));
         Storage::disk('local')->delete(array_filter([$movie->video_path, ...$movie->episodes()->pluck('video_path')]));
         $movie->delete();
 

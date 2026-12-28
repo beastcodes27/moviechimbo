@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Episode;
 use App\Models\Movie;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -98,6 +99,7 @@ MD;
             'https://drive.google.com/thumbnail?id=existing222&sz=w1000' => Http::response("\xFF\xD8\xFF\xE0fake-jpeg", 200, ['Content-Type' => 'image/jpeg']),
             'https://drive.google.com/thumbnail?id=broken444&sz=w1000' => Http::response('not an image', 500),
             'https://drive.google.com/thumbnail?id=24episode01&sz=w1000' => Http::response("\x89PNG\r\n\x1A\nfake-png", 200, ['Content-Type' => 'image/png']),
+            'https://drive.google.com/thumbnail?id=24episode02&sz=w1000' => Http::response("\xFF\xD8\xFF\xE0fake-jpeg-2", 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
         $existing = Movie::factory()->create(['title' => 'Existing Film', 'release_year' => 2025, 'poster_path' => null]);
@@ -120,11 +122,15 @@ MD;
 
 ## Series & Multi-Part Movies (1)
 
-### 1. 24 TV Series (1 episodes/parts)
+### 1. 24 TV Series (2 episodes/parts)
 
 - **series name/episode:** 24 TV Series - S01E01  
   **series no:** S01E01  
   **url:** https://drive.google.com/file/d/24episode01/view?usp=sharing
+
+- **series name/episode:** 24 TV Series - S01E02  
+  **series no:** S01E02  
+  **url:** https://drive.google.com/file/d/24episode02/view?usp=sharing
 MD;
 
         $path = tempnam(sys_get_temp_dir(), 'catalog');
@@ -132,7 +138,7 @@ MD;
 
         try {
             $this->artisan('catalog:import-drive', ['--file' => $path])
-                ->expectsOutputToContain('Thumbnails: 3 downloaded.')
+                ->expectsOutputToContain('Thumbnails: 4 downloaded.')
                 ->assertSuccessful();
 
             $movie = Movie::where('title', '100 Yards')->firstOrFail();
@@ -146,12 +152,28 @@ MD;
             $this->assertSame('posters/custom.jpg', $manual->fresh()->poster_path);
             $this->assertNull(Movie::where('title', 'Broken Thumb')->value('poster_path'));
 
+            // Every episode gets its own still; the series poster reuses the first one instead of downloading it again.
             $series = Movie::where('title', '24 TV Series')->firstOrFail();
+            [$ep1, $ep2] = $series->episodes()->orderBy('number')->get();
+            $this->assertStringEndsWith('.png', $ep1->thumbnail_path);
+            $this->assertStringEndsWith('.jpg', $ep2->thumbnail_path);
+            Storage::disk('public')->assertExists([$ep1->thumbnail_path, $ep2->thumbnail_path]);
             $this->assertStringEndsWith('.png', $series->poster_path);
-            Storage::disk('public')->assertExists($series->poster_path);
+            $this->assertSame(Storage::disk('public')->get($ep1->thumbnail_path), Storage::disk('public')->get($series->poster_path));
 
-            Http::assertSentCount(4);
+            Http::assertSentCount(5);
             Http::assertNotSent(fn ($request) => str_contains($request->url(), 'manual333'));
+
+            // Thumbnails show on the watch page.
+            $this->actingAs(User::factory()->subscribed()->create())
+                ->get(route('library.watch', [$series, 'episode' => $ep2->id]))
+                ->assertSee($ep1->thumbnail_url)->assertSee($ep2->thumbnail_url);
+
+            // Running again only retries what's still missing.
+            $this->artisan('catalog:import-drive', ['--file' => $path])
+                ->expectsOutputToContain('Thumbnails: 0 downloaded.')
+                ->assertSuccessful();
+            Http::assertSentCount(6); // just the broken one, again
         } finally {
             @unlink($path);
         }

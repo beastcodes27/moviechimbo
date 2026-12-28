@@ -91,22 +91,29 @@
                     <ol class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         @foreach($list as $ep)
                             <li>
-                                @if($owned)
+                                @if($canWatch)
                                     <a href="{{ route('library.watch', [$movie, 'episode' => $ep->id]) }}" class="group flex items-center gap-4 rounded-lg bg-ink-900 px-4 py-3 ring-1 ring-white/[0.06] hover:ring-brand-400/40">
                                 @else
                                     <div class="flex items-center gap-4 rounded-lg bg-ink-900 px-4 py-3 ring-1 ring-white/[0.06]">
                                 @endif
-                                    <span class="w-8 font-display text-2xl text-zinc-600 group-hover:text-brand-300">{{ $ep->number }}</span>
+                                    @if($ep->thumbnail_url)
+                                        <span class="relative -my-1 -ml-2 block aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-ink-800 sm:w-28">
+                                            <img src="{{ $ep->thumbnail_url }}" alt="" loading="lazy" class="size-full object-cover transition group-hover:scale-105 {{ $canWatch ? '' : 'opacity-70' }}">
+                                            <span class="absolute bottom-0.5 left-1.5 font-display text-lg leading-none text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{{ $ep->number }}</span>
+                                        </span>
+                                    @else
+                                        <span class="w-8 font-display text-2xl text-zinc-600 group-hover:text-brand-300">{{ $ep->number }}</span>
+                                    @endif
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate text-sm font-semibold">{{ $ep->display_title }}</span>
                                         @if($ep->duration_minutes)<span class="text-xs text-zinc-500">{{ $ep->duration_minutes }}m</span>@endif
                                     </span>
-                                    @if($owned)
+                                    @if($canWatch)
                                         <svg class="size-4 text-zinc-500 group-hover:text-brand-300" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                                     @else
                                         <svg class="size-4 text-zinc-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-label="Locked"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
                                     @endif
-                                @if($owned)</a>@else</div>@endif
+                                @if($canWatch)</a>@else</div>@endif
                             </li>
                         @endforeach
                     </ol>

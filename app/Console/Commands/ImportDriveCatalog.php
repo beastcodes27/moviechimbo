@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Episode;
 use App\Models\Movie;
-use App\Support\Money;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -160,6 +160,7 @@ class ImportDriveCatalog extends Command
 
             $fallbackNumber = 1;
             $thumbnailUrl = null;
+            $firstEpisode = null;
             foreach ($episodes as [, , $rawNo, $url]) {
                 $thumbnailUrl ??= trim($url);
                 [$season, $number, $episodeTitle] = $this->parseEpisodeNumber(trim($rawNo), $fallbackNumber++);
@@ -170,9 +171,14 @@ class ImportDriveCatalog extends Command
                 );
 
                 $episode->wasRecentlyCreated ? $stats['episodes_created']++ : $stats['episodes_updated']++;
+                $firstEpisode ??= $episode;
+                $this->syncEpisodeThumbnail($episode, trim($url));
             }
 
-            $this->syncThumbnail($series, $thumbnailUrl);
+            // The first episode's still doubles as the series poster, so it isn't downloaded twice.
+            if (! $this->copyEpisodeThumbnailToPoster($series, $firstEpisode)) {
+                $this->syncThumbnail($series, $thumbnailUrl);
+            }
         }
 
         return $stats;
@@ -181,13 +187,51 @@ class ImportDriveCatalog extends Command
     /** Download a Google Drive video thumbnail once, keeping any poster an admin already uploaded. */
     private function syncThumbnail(Movie $movie, ?string $videoUrl): void
     {
-        if ($this->option('no-thumbnails') || filled($movie->poster_path) || ! $videoUrl) {
+        if ($this->option('no-thumbnails') || filled($movie->poster_path)) {
             return;
         }
 
-        $driveId = $this->driveFileId($videoUrl);
-        if (! $driveId) {
+        if ($path = $this->downloadThumbnail($videoUrl, "posters/drive-{$movie->id}")) {
+            $movie->update(['poster_path' => $path]);
+        }
+    }
+
+    /** Same for an episode's still, kept once downloaded (or set by an admin). */
+    private function syncEpisodeThumbnail(Episode $episode, string $videoUrl): void
+    {
+        if ($this->option('no-thumbnails') || filled($episode->thumbnail_path)) {
             return;
+        }
+
+        if ($path = $this->downloadThumbnail($videoUrl, "thumbnails/episodes/drive-{$episode->id}")) {
+            $episode->update(['thumbnail_path' => $path]);
+        }
+    }
+
+    private function copyEpisodeThumbnailToPoster(Movie $series, ?Episode $episode): bool
+    {
+        if ($this->option('no-thumbnails') || filled($series->poster_path)) {
+            return true;
+        }
+
+        $source = $episode?->thumbnail_path;
+        if (! $source || ! Storage::disk('public')->exists($source)) {
+            return false;
+        }
+
+        $path = "posters/drive-{$series->id}.".pathinfo($source, PATHINFO_EXTENSION);
+        Storage::disk('public')->copy($source, $path);
+        $series->update(['poster_path' => $path]);
+
+        return true;
+    }
+
+    /** Fetch a Drive file's thumbnail and store it under "{$basePath}.{ext}"; null if the link isn't Drive or no image came back. */
+    private function downloadThumbnail(?string $videoUrl, string $basePath): ?string
+    {
+        $driveId = $videoUrl ? $this->driveFileId($videoUrl) : null;
+        if (! $driveId) {
+            return null;
         }
 
         $url = 'https://drive.google.com/thumbnail?id='.urlencode($driveId).'&sz=w1000';
@@ -195,16 +239,12 @@ class ImportDriveCatalog extends Command
         try {
             $response = Http::withHeaders(['User-Agent' => 'Mozilla/5.0'])->timeout(30)->get($url);
         } catch (\Throwable) {
-            return;
+            return null;
         }
 
-        if (! $response->successful()) {
-            return;
-        }
-
-        $body = $response->body();
+        $body = $response->successful() ? $response->body() : '';
         if ($body === '' || strlen($body) > 5 * 1024 * 1024) {
-            return;
+            return null;
         }
 
         $extension = match (true) {
@@ -215,13 +255,14 @@ class ImportDriveCatalog extends Command
         };
 
         if (! $extension) {
-            return;
+            return null;
         }
 
-        $path = "posters/drive-{$movie->id}.{$extension}";
+        $path = "{$basePath}.{$extension}";
         Storage::disk('public')->put($path, $body);
-        $movie->update(['poster_path' => $path]);
         $this->thumbnails++;
+
+        return $path;
     }
 
     private function driveFileId(string $url): ?string

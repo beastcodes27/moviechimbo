@@ -9,7 +9,7 @@
         <div>
             <div class="aspect-video overflow-hidden rounded-2xl bg-black ring-1 ring-white/10">
                 @if($source)
-                    <x-video-player :source="$source" :title="$movie->title.($episode ? ' '.$episode->code : '')" :poster="$movie->poster_url" />
+                    <x-video-player :source="$source" :title="$movie->title.($episode ? ' '.$episode->code : '')" :poster="$episode?->thumbnail_url ?? $movie->poster_url" />
                 @else
                     <div class="grid size-full place-items-center p-8 text-center text-zinc-400">
                         <div>
@@ -55,7 +55,14 @@
                         @php $current = $episode?->is($ep); @endphp
                         <a href="{{ route('library.watch', [$movie, 'episode' => $ep->id]) }}" @if($current) aria-current="true" @endif
                            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm {{ $current ? 'bg-brand-400/15 text-white ring-1 ring-brand-400/40' : 'text-zinc-300 hover:bg-white/5' }}">
-                            <span class="w-8 shrink-0 font-display text-xl {{ $current ? 'text-brand-300' : 'text-zinc-600' }}">{{ $ep->number }}</span>
+                            @if($ep->thumbnail_url)
+                                <span class="relative block aspect-video w-20 shrink-0 overflow-hidden rounded bg-ink-800">
+                                    <img src="{{ $ep->thumbnail_url }}" alt="" loading="lazy" class="size-full object-cover">
+                                    <span class="absolute bottom-0 left-1 font-display text-base leading-none {{ $current ? 'text-brand-300' : 'text-white' }} drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{{ $ep->number }}</span>
+                                </span>
+                            @else
+                                <span class="w-8 shrink-0 font-display text-xl {{ $current ? 'text-brand-300' : 'text-zinc-600' }}">{{ $ep->number }}</span>
+                            @endif
                             <span class="min-w-0 flex-1 truncate">{{ $ep->display_title }}</span>
                             @if($current)
                                 <svg class="size-4 shrink-0 text-brand-300" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>

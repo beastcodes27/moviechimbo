@@ -85,6 +85,9 @@ class EpisodeController extends Controller
         if ($episode->video_path) {
             Storage::disk('local')->delete($episode->video_path);
         }
+        if ($episode->thumbnail_path) {
+            Storage::disk('public')->delete($episode->thumbnail_path);
+        }
         $episode->delete();
 
         return back()->with('status', "{$episode->code} deleted.");

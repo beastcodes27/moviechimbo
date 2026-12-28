@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
-#[Fillable(['season', 'number', 'title', 'duration_minutes', 'video_path', 'video_url'])]
+#[Fillable(['season', 'number', 'title', 'duration_minutes', 'video_path', 'video_url', 'thumbnail_path'])]
 class Episode extends Model
 {
     use HasFactory;
@@ -33,6 +34,11 @@ class Episode extends Model
     public function getDisplayTitleAttribute(): string
     {
         return $this->title ?: "Episode {$this->number}";
+    }
+
+    public function getThumbnailUrlAttribute(): ?string
+    {
+        return $this->thumbnail_path ? Storage::disk('public')->url($this->thumbnail_path) : null;
     }
 
     /** Only render on pages that already checked the viewer can watch the series. */

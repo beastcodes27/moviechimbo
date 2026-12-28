@@ -6,7 +6,7 @@
     <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold">{{ $movie->title }}: episodes</h1>
-            <p class="text-sm text-zinc-500">{{ $seasons->flatten()->count() }} episodes in {{ $seasons->count() }} {{ Str::plural('season', $seasons->count()) }}. Buyers of the series get every episode.</p>
+            <p class="text-sm text-zinc-500">{{ $seasons->flatten()->count() }} episodes in {{ $seasons->count() }} {{ Str::plural('season', $seasons->count()) }}. Every package includes all episodes.</p>
         </div>
         <div class="flex gap-2">
             <a href="{{ route('admin.movies.edit', $movie) }}" class="btn-ghost">Edit series details</a>
@@ -29,6 +29,9 @@
                     @foreach($list as $ep)
                         <li class="flex items-center gap-4 px-4 py-3 text-sm">
                             <span class="w-8 font-mono text-zinc-500">E{{ $ep->number }}</span>
+                            @if($ep->thumbnail_url)
+                                <img src="{{ $ep->thumbnail_url }}" alt="" loading="lazy" class="hidden aspect-video w-20 shrink-0 rounded object-cover sm:block">
+                            @endif
                             <div class="min-w-0 flex-1">
                                 <div class="truncate font-medium">{{ $ep->display_title }}</div>
                                 <div class="truncate text-xs text-zinc-500">
@@ -61,7 +64,7 @@
                     <h2 class="font-semibold">Add an episode</h2>
                     @include('admin.episodes.fields')
                 </div>
-                <x-video-field name="video" label="Episode video" max-size="4 GB" note="Stored privately. Only buyers can watch it." />
+                <x-video-field name="video" label="Episode video" max-size="4 GB" note="Stored privately. Only viewers with an active package can watch it." />
                 <button class="btn-primary w-full">Add episode</button>
             </form>
 
