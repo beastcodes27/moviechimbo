@@ -4,7 +4,7 @@
 @section('content')
 @php
     $current = $genres->firstWhere('slug', request('genre'));
-    $sorts = ['' => 'Latest releases', 'newest' => 'Recently added', 'rating' => 'Top rated', 'price_asc' => 'Price: low to high', 'price_desc' => 'Price: high to low', 'title' => 'Title A–Z'];
+    $sorts = ['' => 'Latest releases', 'newest' => 'Recently added', 'rating' => 'Top rated',  'popular' => 'Most watched', 'title' => 'Title A–Z'];
 @endphp
 <div class="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
     <div class="flex flex-wrap items-end justify-between gap-4">

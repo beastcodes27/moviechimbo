@@ -115,7 +115,7 @@
         </div>
     @endif
 
-    <x-movie-row reel="01" title="Trending Now" :movies="$trending" :tabs="$trendingTabs" :href="route('ranking', ['tab' => 'bestsellers'])" />
+    <x-movie-row reel="01" title="Trending Now" :movies="$trending" :tabs="$trendingTabs" :href="route('ranking', ['tab' => 'popular'])" />
 
     {{-- Genres as a wall of big type --}}
     @if($categories->isNotEmpty())

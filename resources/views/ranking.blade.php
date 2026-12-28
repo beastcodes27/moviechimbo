@@ -5,7 +5,7 @@
 <div class="mx-auto max-w-[1440px] px-4 py-10 sm:px-8">
     <h1 class="text-3xl font-extrabold tracking-tight">Ranking</h1>
     <div class="mt-5 flex gap-2">
-        @foreach(['rated' => 'Top Rated', 'bestsellers' => 'Best Sellers'] as $key => $label)
+        @foreach(['rated' => 'Top Rated', 'popular' => 'Most Watched'] as $key => $label)
             <a href="{{ route('ranking', $key === 'rated' ? [] : ['tab' => $key]) }}"
                class="rounded-full px-5 py-2 text-sm font-semibold transition {{ $tab === $key ? 'bg-secondary text-brand-500' : 'bg-white/[0.06] text-zinc-300 hover:text-white' }}">{{ $label }}</a>
         @endforeach
@@ -24,8 +24,7 @@
                             <h2 class="truncate font-bold group-hover:text-brand-300">{{ $movie->title }}</h2>
                             <p class="truncate text-xs text-zinc-500">{{ $movie->meta_line }} · {{ $movie->length_label }}</p>
                             <p class="mt-1 text-xs text-zinc-400">
-                                @if($tab === 'bestsellers'){{ $movie->buyers_count }} {{ Str::plural('sale', $movie->buyers_count) }} · @endif
-                                <span class="font-semibold text-zinc-200">{{ $movie->price }}</span>
+                                {{ number_format($movie->views_count) }} {{ Str::plural('view', $movie->views_count) }}
                             </p>
                         </div>
                         @if($movie->rating)

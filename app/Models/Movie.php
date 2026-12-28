@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'type', 'title', 'tagline', 'synopsis', 'release_year', 'duration_minutes', 'age_rating', 'rating', 'country',
+    'type', 'title', 'tagline', 'synopsis', 'release_year', 'duration_minutes', 'age_rating', 'rating', 'views_count', 'country',
     'director', 'cast', 'price_cents', 'poster_path', 'trailer_url', 'trailer_path', 'video_path', 'video_url',
     'is_published', 'is_featured',
 ])]

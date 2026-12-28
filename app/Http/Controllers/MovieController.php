@@ -14,7 +14,7 @@ class MovieController extends Controller
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'genre' => ['nullable', 'string', 'exists:genres,slug'],
-            'sort' => ['nullable', 'in:newest,oldest,rating,price_asc,price_desc,title'],
+            'sort' => ['nullable', 'in:newest,oldest,rating,popular,title'],
             'type' => ['nullable', 'in:movie,series'],
         ]);
 
@@ -31,8 +31,7 @@ class MovieController extends Controller
             ->tap(fn ($q) => match ($request->sort) {
                 'oldest' => $q->orderBy('release_year'),
                 'rating' => $q->orderByDesc('rating'),
-                'price_asc' => $q->orderBy('price_cents'),
-                'price_desc' => $q->orderByDesc('price_cents'),
+                'popular' => $q->orderByDesc('views_count'),
                 'title' => $q->orderBy('title'),
                 'newest' => $q->latest(),
                 default => $q->orderByDesc('release_year')->latest(),

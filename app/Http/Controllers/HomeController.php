@@ -15,9 +15,9 @@ class HomeController extends Controller
             $slides = Movie::published()->with('genres')->withCount('episodes')->latest()->take(3)->get();
         }
 
-        // "Trending" = best sellers first, then highest rated.
-        $trending = Movie::published()->with('genres')->withCount('buyers')
-            ->orderByDesc('buyers_count')->orderByDesc('rating')->take(24)->get();
+        // "Trending" = most watched first, then highest rated.
+        $trending = Movie::published()->with('genres')
+            ->orderByDesc('views_count')->orderByDesc('rating')->take(24)->get();
 
         return view('home', [
             'slides' => $slides,

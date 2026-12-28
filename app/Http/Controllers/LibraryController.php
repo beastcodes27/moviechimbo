@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Episode;
 use App\Models\Movie;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -31,6 +32,11 @@ class LibraryController extends Controller
     public function watch(Request $request, Movie $movie)
     {
         $this->authorizeViewer($request, $movie);
+
+        // Popularity: one view per viewer per title every 6 hours (admins don't count).
+        if (! $request->user()->is_admin && Cache::add("viewed:{$request->user()->id}:{$movie->id}", true, now()->addHours(6))) {
+            $movie->newQuery()->whereKey($movie->id)->increment('views_count');
+        }
 
         if (! $movie->isSeries()) {
             return view('library.watch', ['movie' => $movie, 'episode' => null, 'source' => $movie->video_source]);

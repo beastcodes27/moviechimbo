@@ -28,7 +28,7 @@
     <div class="card mt-6 overflow-x-auto">
         <table class="w-full min-w-[760px] text-sm [&_td]:whitespace-nowrap">
             <thead class="bg-white/5 text-left text-zinc-400">
-                <tr><th class="px-4 py-3">Title</th><th class="px-4 py-3">Categories</th><th class="px-4 py-3">Price</th><th class="px-4 py-3">Sales</th><th class="px-4 py-3">Video</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"></th></tr>
+                <tr><th class="px-4 py-3">Title</th><th class="px-4 py-3">Categories</th><th class="px-4 py-3">Views</th><th class="px-4 py-3">Video</th><th class="px-4 py-3">Status</th><th class="px-4 py-3"></th></tr>
             </thead>
             <tbody class="divide-y divide-white/5">
                 @forelse($movies as $movie)
@@ -44,8 +44,7 @@
                                 <span class="text-xs text-zinc-600">No categories</span>
                             @endforelse
                         </td>
-                        <td class="px-4 py-3">{{ $movie->price }}</td>
-                        <td class="px-4 py-3">{{ $movie->buyers_count }}</td>
+                        <td class="px-4 py-3">{{ number_format($movie->views_count) }}</td>
                         <td class="px-4 py-3">@if($movie->isSeries())<a href="{{ route('admin.movies.episodes.index', $movie) }}" class="{{ $movie->episodes_count ? 'text-emerald-400' : 'text-amber-300' }} hover:underline">{{ $movie->episodes_count }} eps</a>@elseif($movie->video_path)<span class="text-emerald-400" title="Uploaded file">✓ File</span>@elseif($movie->has_video)<span class="text-sky-300" title="Video link">✓ Link</span>@else<span class="text-zinc-600">—</span>@endif</td>
                         <td class="px-4 py-3 space-x-1">
                             @if($movie->is_published)
@@ -71,7 +70,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-10 text-center text-zinc-500">No movies yet.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-10 text-center text-zinc-500">No movies yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

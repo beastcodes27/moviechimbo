@@ -22,14 +22,14 @@
 
     <div class="mt-8 grid gap-6 xl:grid-cols-2">
         <div class="card p-5">
-            <h2 class="font-semibold">Top sellers</h2>
+            <h2 class="font-semibold">Most watched</h2>
             @forelse($topMovies as $row)
-                <div class="mt-3 flex justify-between text-sm">
+                <div class="mt-3 flex justify-between gap-3 text-sm">
                     <span class="truncate">{{ $row->title }}</span>
-                    <span class="text-zinc-400">{{ $row->sales }} sold · {{ \App\Support\Money::format((int) $row->revenue_cents) }}</span>
+                    <span class="shrink-0 text-zinc-400">{{ number_format($row->views_count) }} {{ Str::plural('view', $row->views_count) }}</span>
                 </div>
             @empty
-                <p class="mt-3 text-sm text-zinc-500">No sales yet.</p>
+                <p class="mt-3 text-sm text-zinc-500">No views yet.</p>
             @endforelse
         </div>
 

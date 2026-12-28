@@ -310,14 +310,22 @@ class StoreTest extends TestCase
         $this->assertAuthenticated();
     }
 
-    public function test_ranking_orders_by_rating_and_sales(): void
+    public function test_ranking_orders_by_rating_and_views(): void
     {
         $low = Movie::factory()->create(['title' => 'Low Rated', 'rating' => 5.1]);
         $high = Movie::factory()->create(['title' => 'High Rated', 'rating' => 9.4]);
-        User::factory()->create()->library()->attach($low);
+
+        // Opening the player counts a view, once per viewer every 6 hours.
+        $viewer = User::factory()->subscribed()->create();
+        $this->actingAs($viewer)->get(route('library.watch', $low));
+        $this->get(route('library.watch', $low));
+        $this->assertSame(1, $low->fresh()->views_count);
+        $this->actingAs(User::factory()->subscribed()->create())->get(route('library.watch', $low));
+        $this->assertSame(2, $low->fresh()->views_count);
 
         $this->get('/ranking')->assertOk()->assertSeeInOrder(['High Rated', 'Low Rated']);
-        $this->get('/ranking?tab=bestsellers')->assertOk()->assertSeeInOrder(['Low Rated', 'High Rated']);
+        $this->get('/ranking?tab=popular')->assertOk()->assertSeeInOrder(['Low Rated', 'High Rated'])->assertSee('2 views');
         $this->get('/movies?sort=rating')->assertOk()->assertSeeInOrder(['High Rated', 'Low Rated']);
+        $this->get('/movies?sort=popular')->assertOk()->assertSeeInOrder(['Low Rated', 'High Rated']);
     }
 }
