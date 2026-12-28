@@ -26,6 +26,24 @@ Demo accounts (seeded): `admin@moviechimbo.test` / `password`, `customer@moviech
 
 Run tests with `php artisan test`.
 
+## Importing the Google Drive catalog
+
+To import the public NetAfrica movies/series catalog (Google Drive links):
+
+```bash
+php artisan catalog:import-drive
+```
+
+Each title is created as a published movie or series (with its episodes) and priced at TSh 3,500 by default. Useful options:
+
+```bash
+php artisan catalog:import-drive --price=5000
+php artisan catalog:import-drive --file=/path/to/catalog.md
+php artisan catalog:import-drive --url=https://example.com/catalog.md
+```
+
+Re-running it is safe: existing titles are kept and episodes are updated.
+
 ## Configuration (.env)
 
 | Key | Default | Purpose |
